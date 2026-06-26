@@ -1,11 +1,12 @@
 // hooks/useCreateReceipt.ts
-import { CreateReceiptDTO, Receipt } from "@/types/receipt";
+import { CreateReceiptDTO } from "@/types/receipt";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
+// services/createReceipt.ts
+import { Receipt } from "@/types/receipt";
 import { generateId } from "../category/createCategory";
 import { executeQuery } from "../executeQuery";
 
-// Helper to ensure a default "Uncategorized" category exists
 const getOrCreateDefaultCategory = async (): Promise<string> => {
   const defaultCategoryName = "Uncategorized";
   const findQuery = "SELECT id FROM categories WHERE name = ? LIMIT 1";
@@ -15,7 +16,6 @@ const getOrCreateDefaultCategory = async (): Promise<string> => {
     return result[0].id;
   }
 
-  // Create the default category
   const categoryId = generateId();
   const now = new Date().toISOString();
   const insertQuery = `
@@ -26,7 +26,6 @@ const getOrCreateDefaultCategory = async (): Promise<string> => {
   return categoryId;
 };
 
-// Debug helper to check foreign keys
 const validateForeignKeys = async (data: CreateReceiptDTO) => {
   console.log("🔍 Validating foreign keys:", {
     userId: data.userId,
@@ -130,57 +129,58 @@ const validateForeignKeys = async (data: CreateReceiptDTO) => {
   return true;
 };
 
-// Main create receipt function
-const createReceiptService = async (
+// ─── Main service ────────────────────────────────────────────
+
+export const createReceipt = async (
   data: CreateReceiptDTO,
 ): Promise<Receipt> => {
   const receiptId = generateId();
+  const transactionId = generateId();
   const now = new Date().toISOString();
 
-  // Validate/Create missing foreign keys
   await validateForeignKeys(data);
 
-  console.log("📝 Creating receipt with data:", {
-    receiptId,
-    userId: data.userId,
-    merchantId: data.merchantId,
-    locationId: data.locationId || null,
-    itemCount: data.items.length,
-    totalAmount: data.totalAmount,
-  });
+  // 1. Insert transaction
+  const transactionQuery = `
+    INSERT INTO transactions (
+      id, user_id, type, date, amount, currency, payment_type,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+  await executeQuery(transactionQuery, [
+    transactionId,
+    data.userId,
+    "expense",
+    data.date,
+    data.totalAmount,
+    data.currency,
+    data.paymentType || null,
+    now,
+    now,
+  ]);
 
-  // 1. Insert the receipt
+  // 2. Insert receipt
   const receiptQuery = `
     INSERT INTO receipts (
-      id, user_id, merchant_id, location_id, date,
-      subtotal_amount, tax_amount, total_amount, currency,
-      payment_type, image_path, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, transaction_id, merchant_id, location_id,
+      subtotal_amount, tax_amount, items_count, image_path,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
+  await executeQuery(receiptQuery, [
+    receiptId,
+    transactionId,
+    data.merchantId,
+    data.locationId || null,
+    data.subtotalAmount ?? null,
+    data.taxAmount ?? 0,
+    data.itemsCount ?? data.items.length,
+    data.imagePath || null,
+    now,
+    now,
+  ]);
 
-  try {
-    await executeQuery(receiptQuery, [
-      receiptId,
-      data.userId,
-      data.merchantId,
-      data.locationId || null,
-      data.date,
-      data.subtotalAmount ?? null,
-      data.taxAmount ?? 0,
-      data.totalAmount,
-      data.currency,
-      data.paymentType || null,
-      data.imagePath || null,
-      now,
-      now,
-    ]);
-    console.log("✅ Receipt inserted successfully");
-  } catch (error) {
-    console.error("❌ Failed to insert receipt:", error);
-    throw new Error(`Failed to insert receipt: ${error}`);
-  }
-
-  // 2. Insert receipt items
+  // 3. Insert receipt items
   if (data.items.length > 0) {
     const itemValues: any[] = [];
     const placeholders: string[] = [];
@@ -191,15 +191,15 @@ const createReceiptService = async (
       itemValues.push(
         itemId,
         receiptId,
-        null,
+        null, // product_id
         defaultCategoryId,
         item.rawName,
         item.quantity,
         item.unitPrice,
         item.totalPrice,
         item.unitOfMeasure || null,
-        null,
-        null,
+        null, // normalized_quantity
+        null, // normalized_unit
         item.discountAmount ?? 0,
       );
       placeholders.push("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -212,44 +212,45 @@ const createReceiptService = async (
        normalized_unit, discount_amount)
       VALUES ${placeholders.join(", ")}
     `;
-
-    try {
-      await executeQuery(itemsQuery, itemValues);
-      console.log(
-        `✅ ${data.items.length} receipt items inserted successfully`,
-      );
-    } catch (error) {
-      console.error("❌ Failed to insert receipt items:", error);
-      throw new Error(`Failed to insert receipt items: ${error}`);
-    }
+    await executeQuery(itemsQuery, itemValues);
   }
 
-  // 3. Get and return the full receipt
+  // 4. Retrieve and return the full receipt (with transaction data)
   const getReceiptQuery = `
-    SELECT * FROM receipts WHERE id = ?
+    SELECT 
+      r.id,
+      r.transaction_id,
+      r.merchant_id,
+      r.location_id,
+      r.subtotal_amount,
+      r.tax_amount,
+      r.items_count,
+      r.image_path,
+      r.created_at,
+      r.updated_at,
+      t.user_id,
+      t.date,
+      t.amount AS total_amount,
+      t.currency,
+      t.payment_type
+    FROM receipts r
+    INNER JOIN transactions t ON r.transaction_id = t.id
+    WHERE r.id = ?
   `;
-
   const result = await executeQuery(getReceiptQuery, [receiptId]);
-
   if (!result || !Array.isArray(result) || result.length === 0) {
     throw new Error("Failed to retrieve created receipt");
   }
-
-  const newReceipt = result[0] as Receipt;
-
-  console.log("🎉 Receipt created successfully:", receiptId);
-  return newReceipt;
+  return result[0] as Receipt;
 };
 
-// Hook for using in components
 export const useCreateReceipt = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createReceipt = useCallback(async (data: CreateReceiptDTO) => {
+  const createReceiptHook = useCallback(async (data: CreateReceiptDTO) => {
     setLoading(true);
     setError(null);
-
     try {
       // Validate required fields
       if (!data.userId) {
@@ -266,8 +267,7 @@ export const useCreateReceipt = () => {
       }
 
       // Create the receipt
-      const receipt = await createReceiptService(data);
-
+      const receipt = await createReceipt(data); // use service
       Alert.alert("Success", "Receipt created successfully!");
       return receipt;
     } catch (err: any) {
@@ -281,9 +281,5 @@ export const useCreateReceipt = () => {
     }
   }, []);
 
-  return {
-    createReceipt,
-    loading,
-    error,
-  };
+  return { createReceipt: createReceiptHook, loading, error };
 };

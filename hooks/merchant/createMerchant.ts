@@ -1,4 +1,4 @@
-import { CreateMerchantDTO, Merchant } from "@/types/data";
+import { CreateMerchantDTO, Merchant } from "@/types/merchant";
 import { executeQuery } from "../executeQuery";
 import { getMerchantById } from "./getMerchantById";
 

@@ -1,17 +1,22 @@
+// hooks/receipt/useGroupedReceipts.ts
 import { useMemo } from "react";
-import { QueryParams } from "../../types/receipt";
+import { QueryParams, Receipt } from "../../types/receipt";
 import { useReceiptsD1 } from "./useReceipts";
+
+// Extended receipt that includes fields from the joined transaction
+type ExtendedReceipt = Receipt & {
+  date: string; // from transaction
+  total: number; // from transaction.amount (aliased as total_amount)
+  currency?: string;
+  merchant_name?: string;
+};
 
 interface GroupedReceipt {
   date: string;
-  receipts: any[];
+  receipts: ExtendedReceipt[];
   totalAmount: number;
 }
 
-/**
- * Hook to fetch and group receipts by day
- * Automatically handles filtering, sorting, pagination, and grouping
- */
 export const useGroupedReceipts = (initialParams: QueryParams = {}) => {
   const {
     receipts,
@@ -25,12 +30,14 @@ export const useGroupedReceipts = (initialParams: QueryParams = {}) => {
     params,
   } = useReceiptsD1(initialParams);
 
-  // Group receipts by date (YYYY-MM-DD) and sort groups newest first
+  // Cast to extended type – these fields are actually returned by getAllReceipts
+  const extendedReceipts = receipts as ExtendedReceipt[];
+
   const groupedReceipts = useMemo(() => {
     const groups: Record<string, GroupedReceipt> = {};
 
-    receipts.forEach((receipt) => {
-      const date = receipt.date.split("T")[0]; // Extract date part
+    extendedReceipts.forEach((receipt) => {
+      const date = receipt.date.split("T")[0]; // YYYY-MM-DD
       if (!groups[date]) {
         groups[date] = {
           date,
@@ -42,22 +49,22 @@ export const useGroupedReceipts = (initialParams: QueryParams = {}) => {
       groups[date].totalAmount += receipt.total;
     });
 
-    // Sort groups by date descending (newest first)
+    // Newest first
     return Object.values(groups).sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
-  }, [receipts]);
+  }, [extendedReceipts]);
 
   return {
-    groupedReceipts, // Array of { date, receipts, totalAmount }
-    loading, // Initial loading state
-    refreshing, // Pull-to-refresh state
-    total, // Total number of receipts (all pages)
-    hasMore, // Whether more receipts are available
-    loadMore, // Function to load next page
-    refresh, // Function to refresh the list
-    updateFilters, // Function to apply new filters/sort
-    params, // Current active params
-    rawReceipts: receipts, // Raw receipts if needed
+    groupedReceipts,
+    loading,
+    refreshing,
+    total,
+    hasMore,
+    loadMore,
+    refresh,
+    updateFilters,
+    params,
+    rawReceipts: receipts,
   };
 };

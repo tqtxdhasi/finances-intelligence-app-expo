@@ -1,5 +1,6 @@
 import FilePreviewModal from "@/components/add/FilePreviewModal";
 import GalleryButton from "@/components/add/GalleryButton";
+import LocationPicker from "@/components/add/LocationPicker";
 import IndustryTypeModal from "@/components/data/merchants/IndustryTypeModal";
 import CountryModal from "@/components/profile/CountryModal";
 import { createMerchant } from "@/hooks/merchant/createMerchant";
@@ -10,7 +11,7 @@ import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import countries from "i18n-iso-countries";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Image,
@@ -148,16 +149,6 @@ export const INDUSTRY_TYPES = [
   { label: "Wholesale", value: "wholesale" },
 ];
 
-// Debounce hook
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const handler = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-  return debouncedValue;
-}
-
 export default function MerchantFormScreen() {
   const router = useRouter();
   const { colors, styles: themeStyles } = useTheme();
@@ -198,127 +189,11 @@ export default function MerchantFormScreen() {
   const [saving, setSaving] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
 
-  // --- Industry modal state ---
+  // --- Modal states ---
   const [industryModalVisible, setIndustryModalVisible] = useState(false);
-
-  // --- Location search state ---
-  const [locationSearchQuery, setLocationSearchQuery] = useState("");
-  const [locationResults, setLocationResults] = useState<Location[]>([]);
-  const [locationSearchLoading, setLocationSearchLoading] = useState(false);
-  const [locationSearchError, setLocationSearchError] = useState<string | null>(
-    null,
-  );
-  const debouncedLocationQuery = useDebounce(locationSearchQuery, 500);
   const [countryModalVisible, setCountryModalVisible] = useState(false);
 
-  // Search locations and parse address details
-  useEffect(() => {
-    const searchLocations = async () => {
-      if (!debouncedLocationQuery.trim()) {
-        setLocationResults([]);
-        setLocationSearchError(null);
-        return;
-      }
-
-      setLocationSearchLoading(true);
-      setLocationSearchError(null);
-
-      try {
-        let localResults: Location[] = [];
-        // Use merchant's countryCode instead of userCountry
-        if (countryCode) {
-          const localUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-            debouncedLocationQuery,
-          )}&countrycodes=${countryCode}&limit=5&addressdetails=1`;
-          const localRes = await fetch(localUrl, {
-            headers: { "User-Agent": "ReceiptApp/1.0" },
-          });
-          if (localRes.ok) {
-            const localData = await localRes.json();
-            localResults = localData.map((item: any) =>
-              parseNominatimResult(item),
-            );
-          }
-        }
-
-        const internationalUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          debouncedLocationQuery,
-        )}&limit=5&addressdetails=1`;
-        const internationalRes = await fetch(internationalUrl, {
-          headers: { "User-Agent": "ReceiptApp/1.0" },
-        });
-        if (!internationalRes.ok) {
-          throw new Error("Failed to fetch international results");
-        }
-        const internationalData = await internationalRes.json();
-        const internationalResults = internationalData.map((item: any) =>
-          parseNominatimResult(item),
-        );
-
-        // Merge, preferring local results first and avoiding duplicates
-        let merged = [...localResults];
-        for (const item of internationalResults) {
-          if (!merged.some((m) => m.id === item.id)) {
-            merged.push(item);
-          }
-        }
-
-        // Fine-tune: sort results so that those matching the merchant's country appear first
-        if (countryCode) {
-          merged.sort((a, b) => {
-            const aMatches = a.country_code === countryCode;
-            const bMatches = b.country_code === countryCode;
-            if (aMatches && !bMatches) return -1;
-            if (!aMatches && bMatches) return 1;
-            return 0;
-          });
-        }
-
-        setLocationResults(merged);
-      } catch (err) {
-        console.error("Location search error:", err);
-        setLocationSearchError("Unable to search. Please try again.");
-        setLocationResults([]);
-      } finally {
-        setLocationSearchLoading(false);
-      }
-    };
-
-    searchLocations();
-  }, [debouncedLocationQuery, countryCode]);
-
-  const parseNominatimResult = (item: any): Location => {
-    const address = item.address || {};
-    return {
-      id: `temp_${Date.now()}_${Math.random()}`, // temporary ID for new locations
-      location_address: item.display_name,
-      city: address.city || address.town || address.village || "",
-      province: address.state || null,
-      country_code: address.country_code?.toUpperCase() || "",
-      zip: address.postcode || "",
-      external_place_id: item.place_id?.toString() || null,
-      latitude: parseFloat(item.lat),
-      longitude: parseFloat(item.lon),
-      created_at: new Date().toISOString(), // will be replaced on server
-      updated_at: new Date().toISOString(),
-    };
-  };
-
-  const addLocation = (location: Location) => {
-    if (!locations.some((loc) => loc.id === location.id)) {
-      setLocations([...locations, location]);
-      if (!countryCode && location.country_code) {
-        setCountryCode(location.country_code);
-      }
-    }
-    setLocationSearchQuery("");
-    setLocationResults([]);
-  };
-
-  const removeLocation = (id: string) => {
-    setLocations(locations.filter((loc) => loc.id !== id));
-  };
-
+  // --- Logo handlers ---
   const handleLogoSelected = (file: ReceiptFile) => {
     setLogo(file);
   };
@@ -361,7 +236,6 @@ export default function MerchantFormScreen() {
       };
 
       if (params.id) {
-        // Make sure updateMerchantById is imported/defined
         // await updateMerchantById(params.id, merchantData);
         console.warn("updateMerchantById not implemented yet");
       } else {
@@ -521,124 +395,11 @@ export default function MerchantFormScreen() {
           onChangeText={setTaxRegistrationId}
         />
 
-        {/* Locations */}
-        <Text style={[styles.inputLabel, { color: colors.text }]}>
-          Locations
-        </Text>
-        <TextInput
-          style={[
-            styles.input,
-            { backgroundColor: colors.surfaceLight, color: colors.text },
-          ]}
-          placeholder="Search for a location..."
-          placeholderTextColor={colors.textMuted}
-          value={locationSearchQuery}
-          onChangeText={setLocationSearchQuery}
+        <LocationPicker
+          locations={locations}
+          onLocationsChange={setLocations}
+          countryCode={countryCode}
         />
-
-        {locationSearchLoading && (
-          <View style={styles.searchStatusContainer}>
-            <Text style={[styles.searchStatusText, { color: colors.text }]}>
-              Searching...
-            </Text>
-          </View>
-        )}
-
-        {locationSearchError && (
-          <View style={styles.searchStatusContainer}>
-            <Text style={[styles.searchStatusText, { color: colors.error }]}>
-              {locationSearchError}
-            </Text>
-          </View>
-        )}
-
-        {locationResults.length > 0 && (
-          <View
-            style={[
-              styles.resultsContainer,
-              { backgroundColor: colors.surfaceLight },
-            ]}
-          >
-            {locationResults.map((result) => (
-              <TouchableOpacity
-                key={result.id}
-                style={[
-                  styles.resultItem,
-                  { borderBottomColor: colors.border },
-                ]}
-                onPress={() => addLocation(result)}
-              >
-                <Text style={[styles.resultName, { color: colors.text }]}>
-                  {result.name}
-                </Text>
-                <Text
-                  style={[styles.resultAddress, { color: colors.textMuted }]}
-                  numberOfLines={1}
-                >
-                  {result.displayName}
-                </Text>
-                {result.city && result.country && (
-                  <Text
-                    style={[styles.resultDetail, { color: colors.textMuted }]}
-                  >
-                    {[result.city, result.country].filter(Boolean).join(", ")}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {locations.length > 0 && (
-          <View style={styles.locationsList}>
-            {locations.map((location) => (
-              <View
-                key={location.id}
-                style={[
-                  styles.locationItem,
-                  { backgroundColor: colors.surfaceLight },
-                ]}
-              >
-                <View style={styles.locationInfo}>
-                  <Text style={[styles.locationName, { color: colors.text }]}>
-                    {location.name}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.locationAddress,
-                      { color: colors.textMuted },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {location.displayName || location.location_address}
-                  </Text>
-                  {location.city && location.country && (
-                    <Text
-                      style={[
-                        styles.locationDetail,
-                        { color: colors.textMuted },
-                      ]}
-                    >
-                      {[location.city, location.country]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </Text>
-                  )}
-                </View>
-                <TouchableOpacity
-                  onPress={() => removeLocation(location.id)}
-                  style={styles.removeButton}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={20}
-                    color={colors.error}
-                  />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-        )}
 
         <TouchableOpacity
           style={[styles.saveButton, { backgroundColor: colors.accent }]}
@@ -653,7 +414,6 @@ export default function MerchantFormScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      {/* Industry Type Modal - Now imported */}
       <IndustryTypeModal
         visible={industryModalVisible}
         selectedIndustry={industryType}
@@ -665,7 +425,6 @@ export default function MerchantFormScreen() {
         onClose={() => setIndustryModalVisible(false)}
       />
 
-      {/* Country Modal */}
       <CountryModal
         visible={countryModalVisible}
         selectedCountry={countryCode}
@@ -712,43 +471,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 16,
   },
-  searchStatusContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    gap: 8,
-  },
-  searchStatusText: { fontSize: 14 },
-  resultsContainer: {
-    marginTop: 8,
-    marginBottom: 8,
-    borderRadius: 8,
-    overflow: "hidden",
-  },
-  resultItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-  },
-  resultName: { fontSize: 16, fontWeight: "500" },
-  resultAddress: { fontSize: 12, marginTop: 2 },
-  resultDetail: { fontSize: 10, marginTop: 2 },
-  locationsList: { marginTop: 12 },
-  locationItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
-  },
-  locationInfo: { flex: 1 },
-  locationName: { fontSize: 16, fontWeight: "500" },
-  locationAddress: { fontSize: 12, marginTop: 2 },
-  locationDetail: { fontSize: 10, marginTop: 2 },
-  removeButton: { padding: 4 },
   saveButton: {
     borderRadius: 8,
     paddingVertical: 12,

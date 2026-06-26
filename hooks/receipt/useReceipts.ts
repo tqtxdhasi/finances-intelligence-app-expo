@@ -1,4 +1,4 @@
-// hooks/useReceipts.ts
+// hooks/receipt/useReceipts.ts
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Alert } from "react-native";
 
@@ -8,10 +8,13 @@ import {
   Receipt,
   UpdateReceiptDTO,
 } from "@/types/receipt";
+import { createReceipt } from "./createReceipt";
 import { deleteReceiptById } from "./deleteReceiptById";
 import { getAllReceipts } from "./getAllReceipts";
+import { updateReceiptById } from "./updateReceiptById";
+// 👇 Import the standalone service functions
 
-// --- Types ---
+// --- Types (unchanged) ---
 type State = {
   receipts: Receipt[];
   loading: boolean;
@@ -50,7 +53,7 @@ const initialState: State = {
   params: {},
 };
 
-// --- Reducer ---
+// --- Reducer (unchanged) ---
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "SET_LOADING":
@@ -78,7 +81,7 @@ function reducer(state: State, action: Action): State {
         params: newParams,
         page: 1,
         hasMore: true,
-        receipts: [], // clear existing receipts when filters change
+        receipts: [],
       };
     default:
       return state;
@@ -92,7 +95,6 @@ export const useReceiptsD1 = (initialParams: QueryParams = {}) => {
     params: initialParams,
   });
   const { receipts, loading, refreshing, total, page, hasMore, params } = state;
-
   const isFetching = useRef(false);
   const isMounted = useRef(true);
 
@@ -138,15 +140,14 @@ export const useReceiptsD1 = (initialParams: QueryParams = {}) => {
         isFetching.current = false;
       }
     },
-    [params], // Only re‑create when filter parameters change
+    [params],
   );
 
   // Initial load or filter change
   useEffect(() => {
     loadReceipts(1, true);
-  }, [params, loadReceipts]); // loadReceipts depends on params, but both are stable when params doesn't change
+  }, [params, loadReceipts]);
 
-  // Cleanup
   useEffect(() => {
     isMounted.current = true;
     return () => {
@@ -166,6 +167,7 @@ export const useReceiptsD1 = (initialParams: QueryParams = {}) => {
     }
   }, [loading, hasMore, page, loadReceipts]);
 
+  // Now `createReceipt` and `updateReceiptById` are imported
   const createReceiptService = useCallback(
     async (data: CreateReceiptDTO) => {
       dispatch({ type: "SET_LOADING", payload: true });
@@ -241,13 +243,12 @@ export const useReceiptsD1 = (initialParams: QueryParams = {}) => {
     [receipts, total, hasMore, page],
   );
 
-  // ⭐ Stable updateFilters – never changes reference
   const updateFilters = useCallback((newParams: Partial<QueryParams>) => {
     dispatch({
       type: "SET_PARAMS",
       payload: (prev: QueryParams) => ({ ...prev, ...newParams }),
     });
-  }, []); // No dependencies → stable identity
+  }, []);
 
   return {
     receipts,

@@ -1,3 +1,4 @@
+// components/add/MerchantSelectorModal.tsx
 import {
   getRecentMerchants,
   MerchantWithLocations,
@@ -6,6 +7,7 @@ import {
 import { Location } from "@/types/data";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,6 +17,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 
@@ -35,18 +38,17 @@ export default function MerchantSelectorModal({
   onClose,
 }: Props) {
   const { colors } = useTheme();
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [merchants, setMerchants] = useState<MerchantWithLocations[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedMerchant, setSelectedMerchant] =
     useState<MerchantWithLocations | null>(null);
 
-  // Load recent merchants when modal opens
   useEffect(() => {
     if (visible) {
       loadRecentMerchants();
     } else {
-      // reset state on close
       setSearchQuery("");
       setSelectedMerchant(null);
     }
@@ -83,7 +85,6 @@ export default function MerchantSelectorModal({
 
   const handleSelectMerchant = (merchant: MerchantWithLocations) => {
     if (merchant.locations.length === 1) {
-      // Single location: auto-select it
       const loc = merchant.locations[0];
       onSelectMerchant({
         id: merchant.id,
@@ -93,10 +94,8 @@ export default function MerchantSelectorModal({
       });
       onClose();
     } else if (merchant.locations.length > 1) {
-      // Show location picker
       setSelectedMerchant(merchant);
     } else {
-      // No locations: still allow selection, address will be empty
       onSelectMerchant({
         id: merchant.id,
         name: merchant.name,
@@ -108,16 +107,20 @@ export default function MerchantSelectorModal({
   };
 
   const handleSelectLocation = (location: Location) => {
-    // Use Location type
     if (selectedMerchant) {
       onSelectMerchant({
         id: selectedMerchant.id,
         name: selectedMerchant.name,
-        address: location.location_address, // ✅ use location_address
+        address: location.location_address,
         locationId: location.id,
       });
       onClose();
     }
+  };
+
+  const handleAddMerchant = () => {
+    onClose();
+    router.push("/merchant/create");
   };
 
   const renderMerchantItem = ({ item }: { item: MerchantWithLocations }) => (
@@ -160,7 +163,7 @@ export default function MerchantSelectorModal({
         renderItem={({ item }) => (
           <TouchableOpacity
             style={[styles.item, { borderBottomColor: colors.border }]}
-            onPress={() => handleSelectLocation(item)} // ✅ passes full Location object
+            onPress={() => handleSelectLocation(item)}
           >
             <Text style={[styles.itemName, { color: colors.text }]}>
               {item.location_address}
@@ -176,6 +179,11 @@ export default function MerchantSelectorModal({
     </View>
   );
 
+  const showTitle =
+    merchants.length > 0 ||
+    searchQuery.trim().length > 0 ||
+    selectedMerchant !== null;
+
   return (
     <Modal
       animationType="slide"
@@ -183,64 +191,116 @@ export default function MerchantSelectorModal({
       visible={visible}
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View
-          style={[
-            styles.modalContainer,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {selectedMerchant ? "Select Location" : "Select Merchant"}
-            </Text>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {!selectedMerchant && (
-            <TextInput
-              style={[
-                styles.searchInput,
-                { backgroundColor: colors.surfaceLight, color: colors.text },
-              ]}
-              placeholder="Search merchants..."
-              placeholderTextColor={colors.textMuted}
-              value={searchQuery}
-              onChangeText={search}
-            />
-          )}
-
-          {loading && (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.accent} />
-            </View>
-          )}
-
-          {!loading &&
-            !selectedMerchant &&
-            merchants.length === 0 &&
-            searchQuery.trim() !== "" && (
-              <View style={styles.emptyContainer}>
-                <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                  No merchants found
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View
+            style={[
+              styles.modalContainer,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              {showTitle ? (
+                <Text style={[styles.modalTitle, { color: colors.text }]}>
+                  {selectedMerchant ? "Select Location" : "Select Merchant"}
                 </Text>
+              ) : (
+                <View />
+              )}
+              <TouchableOpacity onPress={onClose}>
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {!selectedMerchant && (
+              <>
+                {!loading &&
+                  (merchants.length > 0 || searchQuery.trim().length > 0) && (
+                    <TextInput
+                      style={[
+                        styles.searchInput,
+                        {
+                          backgroundColor: colors.surfaceLight,
+                          color: colors.text,
+                        },
+                      ]}
+                      placeholder="Search merchants..."
+                      placeholderTextColor={colors.textMuted}
+                      value={searchQuery}
+                      onChangeText={search}
+                    />
+                  )}
+              </>
+            )}
+
+            {loading && (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.accent} />
               </View>
             )}
 
-          {!selectedMerchant ? (
-            <FlatList
-              data={merchants}
-              keyExtractor={(item) => item.id}
-              renderItem={renderMerchantItem}
-              style={styles.list}
-            />
-          ) : (
-            renderLocationPicker()
-          )}
-        </View>
-      </View>
+            {!loading &&
+              !selectedMerchant &&
+              merchants.length === 0 &&
+              searchQuery.trim() === "" && (
+                <View style={styles.emptyContainer}>
+                  <Ionicons
+                    name="storefront-outline"
+                    size={60}
+                    color={colors.textMuted}
+                  />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                    No merchants yet
+                  </Text>
+                  <Text
+                    style={[
+                      styles.emptySubtitle,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Add a merchant to start tracking your expenses.
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.addButton,
+                      { backgroundColor: colors.accent },
+                    ]}
+                    onPress={handleAddMerchant}
+                  >
+                    <Text style={[styles.addButtonText, { color: "#fff" }]}>
+                      + Add Merchant
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            {!loading &&
+              !selectedMerchant &&
+              merchants.length === 0 &&
+              searchQuery.trim() !== "" && (
+                <View style={styles.emptyContainer}>
+                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                    No merchants found for "{searchQuery}"
+                  </Text>
+                </View>
+              )}
+
+            {!selectedMerchant && merchants.length > 0 && (
+              <FlatList
+                data={merchants}
+                keyExtractor={(item) => item.id}
+                renderItem={renderMerchantItem}
+                style={styles.list}
+              />
+            )}
+
+            {selectedMerchant && renderLocationPicker()}
+          </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 }
@@ -263,7 +323,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
   },
   modalTitle: {
     fontSize: 20,
@@ -281,11 +340,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   emptyContainer: {
-    paddingVertical: 40,
     alignItems: "center",
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: "center",
+    marginHorizontal: 20,
+    marginBottom: 20,
   },
   emptyText: {
     fontSize: 16,
+  },
+  addButton: {
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+  },
+  addButtonText: {
+    fontSize: 16,
+    fontWeight: "bold",
   },
   list: {
     maxHeight: 400,

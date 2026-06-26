@@ -19,7 +19,7 @@ export const executeQuery = async (
         Authorization: `Bearer ${apiToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ sql, params: params.map((p) => String(p)) }),
+      body: JSON.stringify({ sql, params: params }),
     },
   );
 

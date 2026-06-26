@@ -1,28 +1,23 @@
+// components/TransactionItem.tsx
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import {
   Dimensions,
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 
+import { Transaction } from "@/types/transaction";
+
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = width / 2 - 20;
 
-interface ReceiptItemProps {
-  item: {
-    id: string;
-    merchant: string;
-    date: string;
-    total_amount: number;
-    thumbnail: string;
-    currency?: string;
-  };
+interface TransactionItemProps {
+  transaction: Transaction;
   viewMode: "list" | "grid";
   onPress?: () => void;
 }
@@ -61,51 +56,57 @@ const formatDateTime = (dateTimeString: string) => {
   return `${dateStr} at ${timeStr}`;
 };
 
-const ReceiptItem: React.FC<ReceiptItemProps> = ({
-  item,
+const TransactionItem: React.FC<TransactionItemProps> = ({
+  transaction,
   viewMode,
   onPress,
 }) => {
   const router = useRouter();
-  const { colors, styles: themeStyles } = useTheme();
-  const currency = item.currency || "USD";
+  const { colors } = useTheme();
 
   const handlePress = () => {
     if (onPress) {
       onPress();
     } else {
-      router.push({
-        pathname: "/receipt/[id]",
-        params: { id: item.id },
-      });
+      router.push(`/transaction/${transaction.id}` as any);
     }
   };
 
-  const renderThumbnail = () => {
-    if (item.thumbnail && item.thumbnail.trim() !== "null") {
-      return (
-        <Image
-          source={{ uri: item.thumbnail }}
-          style={viewMode === "list" ? styles.thumbnail : styles.gridThumbnail}
-        />
-      );
-    }
+  const displayName =
+    transaction.merchant || transaction.category_id || transaction.type;
 
-    // Fallback icon when no thumbnail
+  const isExpense = transaction.type === "expense";
+  const isIncome = transaction.type === "income";
+  const amountColor = isExpense
+    ? colors.error || "red"
+    : colors.success || "green";
+  const amountSign = isExpense ? "-" : isIncome ? "+" : "";
+
+  const getTypeIcon = () => {
+    switch (transaction.type) {
+      case "expense":
+        return "arrow-down-circle-outline";
+      case "income":
+        return "arrow-up-circle-outline";
+      default:
+        return "receipt-outline";
+    }
+  };
+
+  const iconColor = isExpense
+    ? colors.error
+    : isIncome
+      ? colors.success
+      : colors.textSecondary;
+
+  // Always render the icon placeholder (no thumbnail)
+  const renderIcon = () => {
+    const iconSize = viewMode === "list" ? 30 : 50;
+    const containerStyle =
+      viewMode === "list" ? styles.iconContainer : styles.gridIconContainer;
     return (
-      <View
-        style={[
-          viewMode === "list"
-            ? styles.thumbnailPlaceholder
-            : styles.gridThumbnailPlaceholder,
-          { backgroundColor: colors.surface },
-        ]}
-      >
-        <Ionicons
-          name="receipt-outline"
-          size={viewMode === "list" ? 30 : 50}
-          color={colors.textSecondary}
-        />
+      <View style={[containerStyle, { backgroundColor: colors.surface }]}>
+        <Ionicons name={getTypeIcon()} size={iconSize} color={iconColor} />
       </View>
     );
   };
@@ -116,42 +117,45 @@ const ReceiptItem: React.FC<ReceiptItemProps> = ({
         style={[styles.listItem, { backgroundColor: colors.surface }]}
         onPress={handlePress}
       >
-        {renderThumbnail()}
+        {renderIcon()}
         <View style={styles.listContent}>
           <Text style={[styles.merchant, { color: colors.text }]}>
-            {item.merchant}
+            {displayName}
           </Text>
           <Text style={[styles.date, { color: colors.textSecondary }]}>
-            {formatDateTime(item.date)}
+            {formatDateTime(transaction.date)}
           </Text>
-          <Text style={[styles.total, { color: colors.accent }]}>
-            {item.total_amount.toFixed(2)} {currency}
+          <Text style={[styles.total, { color: amountColor }]}>
+            {amountSign}
+            {transaction.amount.toFixed(2)} {transaction.currency}
           </Text>
         </View>
       </TouchableOpacity>
     );
   }
 
+  // Grid view
   return (
     <TouchableOpacity
       style={[styles.gridItem, { backgroundColor: colors.surface }]}
       onPress={handlePress}
     >
-      {renderThumbnail()}
+      {renderIcon()}
       <Text style={[styles.gridMerchant, { color: colors.text }]}>
-        {item.merchant}
+        {displayName}
       </Text>
       <Text style={[styles.date, { color: colors.textSecondary }]}>
-        {formatDateTime(item.date)}
+        {formatDateTime(transaction.date)}
       </Text>
-      <Text style={[styles.gridTotal, { color: colors.accent }]}>
-        {item.total_amount.toFixed(2)} {currency}
+      <Text style={[styles.gridTotal, { color: amountColor }]}>
+        {amountSign}
+        {transaction.amount.toFixed(2)} {transaction.currency}
       </Text>
     </TouchableOpacity>
   );
 };
 
-export default ReceiptItem;
+export default TransactionItem;
 
 const styles = StyleSheet.create({
   listItem: {
@@ -162,13 +166,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginHorizontal: 16,
   },
-  thumbnail: {
-    width: 60,
-    height: 60,
-    borderRadius: 8,
-    marginRight: 12,
-  },
-  thumbnailPlaceholder: {
+  iconContainer: {
     width: 60,
     height: 60,
     borderRadius: 8,
@@ -199,13 +197,7 @@ const styles = StyleSheet.create({
     padding: 12,
     margin: 8,
   },
-  gridThumbnail: {
-    width: 100,
-    height: 100,
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  gridThumbnailPlaceholder: {
+  gridIconContainer: {
     width: 100,
     height: 100,
     borderRadius: 8,

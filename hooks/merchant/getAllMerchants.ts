@@ -1,4 +1,4 @@
-// lib/db/merchantQueries.ts
+// lib/db/getAllMerchants.ts
 import { Location, Merchant } from "@/types/data";
 import { executeQuery } from "../executeQuery";
 
@@ -27,7 +27,6 @@ export async function searchMerchants(
     `${query}%`,
   ]);
 
-  // Attach locations for each merchant
   const result: MerchantWithLocations[] = [];
   for (const merchant of merchants) {
     const locationsSql = `
@@ -45,16 +44,18 @@ export async function searchMerchants(
 export async function getRecentMerchants(
   limit = 10,
 ): Promise<MerchantWithLocations[]> {
+  // ✅ Use view_legacy_receipts – but this version doesn't need stats, just receipts count.
+  // However, to keep it simple, we can still use the view for correct ordering.
   const sql = `
-    SELECT m.*, COUNT(r.id) as receiptCount
+    SELECT m.*, COUNT(v.id) as receiptCount
     FROM merchants m
-    LEFT JOIN receipts r ON r.merchant_id = m.id
+    LEFT JOIN view_legacy_receipts v ON v.merchant_id = m.id
     GROUP BY m.id
-    ORDER BY MAX(r.date) DESC, receiptCount DESC
+    ORDER BY MAX(v.date) DESC, receiptCount DESC
     LIMIT ?
   `;
   const merchants = await executeQuery(sql, [limit]);
-  // Same location attachment as above
+
   const result: MerchantWithLocations[] = [];
   for (const merchant of merchants) {
     const locations = await executeQuery(

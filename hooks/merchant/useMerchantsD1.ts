@@ -18,43 +18,43 @@ export const useMerchantsD1 = () => {
     setLoading(true);
     setError(null);
     try {
-      // Single query: merchant stats + aggregated locations as JSON
       const sql = `
-        SELECT 
-          m.id,
-          m.name,
-          m.alternative_names,
-          m.domain,
-          m.merchant_logo,
-          m.industry_type,
-          m.country_code,
-          m.tax_registration_id,
-          m.created_at,
-          m.updated_at,
-          COUNT(DISTINCT r.id) AS receiptCount,
-          COALESCE(SUM(r.total_amount), 0) AS totalSpent,
-          COALESCE(
-            json_group_array(
-              DISTINCT json_object(
-                'id', l.id,
-                'location_address', l.location_address,
-                'city', l.city,
-                'province', l.province,
-                'country_code', l.country_code,
-                'zip', l.zip,
-                'latitude', l.latitude,
-                'longitude', l.longitude
-              )
-            ),
-            '[]'
-          ) AS locations_json
-        FROM merchants m
-        LEFT JOIN receipts r ON m.id = r.merchant_id
-        LEFT JOIN merchant_locations ml ON m.id = ml.merchant_id
-        LEFT JOIN locations l ON ml.location_id = l.id
-        GROUP BY m.id
-        ORDER BY m.name ASC
-      `;
+      SELECT 
+        m.id,
+        m.name,
+        m.alternative_names,
+        m.domain,
+        m.merchant_logo,
+        m.industry_type,
+        m.country_code,
+        m.tax_registration_id,
+        m.created_at,
+        m.updated_at,
+        COUNT(DISTINCT r.id) AS receiptCount,
+        COALESCE(SUM(t.amount), 0) AS totalSpent,
+        COALESCE(
+          json_group_array(
+            DISTINCT json_object(
+              'id', l.id,
+              'location_address', l.location_address,
+              'city', l.city,
+              'province', l.province,
+              'country_code', l.country_code,
+              'zip', l.zip,
+              'latitude', l.latitude,
+              'longitude', l.longitude
+            )
+          ),
+          '[]'
+        ) AS locations_json
+      FROM merchants m
+      LEFT JOIN receipts r ON m.id = r.merchant_id
+      LEFT JOIN transactions t ON r.transaction_id = t.id
+      LEFT JOIN merchant_locations ml ON m.id = ml.merchant_id
+      LEFT JOIN locations l ON ml.location_id = l.id
+      GROUP BY m.id
+      ORDER BY m.name ASC
+    `;
 
       const rows = await executeQuery(sql);
 

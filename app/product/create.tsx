@@ -1,6 +1,6 @@
-// app/(app)/product/create.tsx (or wherever your screen is located)
-import UnitModal from "@/components/add/UnitModal"; // reuse existing UnitModal
-import CategoryModal from "@/components/data/categories/CategoryModal";
+// app/(app)/product/create.tsx
+import CategoryField from "@/components/add/CategoryField"; // NEW
+import UnitModal from "@/components/add/UnitModal";
 import { useCreateProduct } from "@/hooks/product/createProduct";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,11 +23,10 @@ export default function CreateProductScreen() {
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState<string>("");
-  const [defaultUnit, setDefaultUnit] = useState<string>(""); // new state
+  const [defaultUnit, setDefaultUnit] = useState<string>("");
   const [aliases, setAliases] = useState<string[]>([]);
   const [currentAlias, setCurrentAlias] = useState("");
-  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
-  const [unitModalVisible, setUnitModalVisible] = useState(false); // new modal
+  const [unitModalVisible, setUnitModalVisible] = useState(false);
 
   const addAlias = () => {
     if (currentAlias.trim()) {
@@ -43,7 +42,6 @@ export default function CreateProductScreen() {
   const handleSelectCategory = (id: string, name: string) => {
     setCategoryId(id);
     setCategoryName(name);
-    setCategoryModalVisible(false);
   };
 
   const handleSelectUnit = (unit: string) => {
@@ -60,7 +58,7 @@ export default function CreateProductScreen() {
       {
         name: name.trim(),
         categoryId: categoryId || undefined,
-        defaultUnit: defaultUnit || undefined, // include default unit
+        defaultUnit: defaultUnit || undefined,
         aliases: aliases.length > 0 ? aliases : undefined,
       },
       {
@@ -105,25 +103,16 @@ export default function CreateProductScreen() {
           onChangeText={setName}
         />
 
-        {/* Category */}
-        <Text style={[styles.label, { color: colors.text }]}>Category</Text>
-        <TouchableOpacity
-          style={[
-            styles.dropdownButton,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={() => setCategoryModalVisible(true)}
-        >
-          <Text style={[styles.dropdownButtonText, { color: colors.text }]}>
-            {categoryName || "Select a category"}
-          </Text>
-          <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
-        </TouchableOpacity>
+        {/* Category Field - REPLACED */}
+        <CategoryField
+          categoryId={categoryId}
+          categoryName={categoryName}
+          onCategorySelect={handleSelectCategory}
+          label="Category"
+          placeholder="Select a category"
+        />
 
-        {/* Default Unit (NEW) */}
+        {/* Default Unit */}
         <Text style={[styles.label, { color: colors.text }]}>
           Default Unit (Optional)
         </Text>
@@ -146,13 +135,12 @@ export default function CreateProductScreen() {
           <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* Aliases */}
+        {/* Aliases (unchanged) */}
         <Text style={[styles.label, { color: colors.text }]}>
           Receipt Name Aliases
         </Text>
         <Text style={[styles.helperText, { color: colors.textSecondary }]}>
-          Common ways this product appears on receipts (e.g., "MILK", "WHL MLK",
-          "MLEKO")
+          Common ways this product appears on receipts (e.g., "MILK", "WHL MLK")
         </Text>
 
         <View style={styles.aliasInputContainer}>
@@ -209,13 +197,6 @@ export default function CreateProductScreen() {
       </View>
 
       {/* Modals */}
-      <CategoryModal
-        visible={categoryModalVisible}
-        selectedCategoryId={categoryId}
-        onSelectCategory={handleSelectCategory}
-        onClose={() => setCategoryModalVisible(false)}
-      />
-
       <UnitModal
         visible={unitModalVisible}
         selectedUnit={defaultUnit}
@@ -226,42 +207,26 @@ export default function CreateProductScreen() {
   );
 }
 
-// Styles remain exactly as you originally had them
+// Styles remain exactly as before – unchanged
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     padding: 16,
   },
-  backButton: {
-    padding: 8,
-  },
-  title: {
-    fontSize: 24,
-  },
-  form: {
-    padding: 16,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: 8,
-    marginTop: 16,
-  },
+  backButton: { padding: 8 },
+  title: { fontSize: 24 },
+  form: { padding: 16 },
+  label: { fontSize: 14, fontWeight: "600", marginBottom: 8, marginTop: 16 },
   input: {
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
   },
-  helperText: {
-    fontSize: 12,
-    marginTop: 4,
-  },
+  helperText: { fontSize: 12, marginTop: 4 },
   aliasInputContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -305,10 +270,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 32,
   },
-  saveButtonText: {
-    fontSize: 18,
-    fontWeight: "bold",
-  },
+  saveButtonText: { fontSize: 18, fontWeight: "bold" },
   dropdownButton: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -319,7 +281,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: 8,
   },
-  dropdownButtonText: {
-    fontSize: 16,
-  },
+  dropdownButtonText: { fontSize: 16 },
 });

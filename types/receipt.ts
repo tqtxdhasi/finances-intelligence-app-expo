@@ -1,57 +1,76 @@
 export interface Receipt {
   id: string;
-  user_id: string;
   merchant_id: string;
   location_id?: string | null;
-  date: string;
   subtotal_amount?: number | null;
-  total_amount: number;
-  tax_amount?: number | null;
+  tax_amount?: number | null; // default 0 in DB
   items_count?: number | null;
-  currency: string;
-  payment_type?: string | null;
   image_path?: string | null;
   created_at: string;
+  updated_at: string;
 }
 
 // types/receipt.ts
 export interface CreateReceiptDTO {
-  userId: string; // required – from your auth system
-  merchantId: string; // instead of merchant name
+  // ---- Required for transaction ----
+  userId: string; // who owns this receipt
+  date: string; // ISO datetime (e.g., "2026-06-25T10:00:00Z")
+  totalAmount: number; // total paid (will be stored in transaction.amount)
+  currency: string; // e.g., "USD", "PLN"
+  paymentType?: string; // e.g., "cash", "card"
+
+  // ---- Required for receipt ----
+  merchantId: string;
   locationId?: string; // optional
-  date: string; // ISO datetime string
   subtotalAmount?: number; // before tax
-  taxAmount?: number; // default 0
-  totalAmount: number; // final total
-  currency: string; // e.g., "USD"
-  paymentType?: string; // e.g., "credit_card"
+  taxAmount?: number; // default 0 in DB
+  itemsCount?: number; // can be computed from items.length
+  imagePath?: string; // URI
+
+  // ---- Line items ----
   items: {
-    rawName: string; // original item name from receipt
+    rawName: string;
     quantity: number;
-    unitPrice: number; // price per unit
-    totalPrice: number; // quantity * unitPrice - discount
+    unitPrice: number;
+    totalPrice: number;
     discountAmount?: number;
-    unitOfMeasure?: string; // "pcs", "kg", etc.
-    // optionally productId or categoryId can be resolved later
+    unitOfMeasure?: string;
   }[];
-  imagePath?: string; // URI of the uploaded file
 }
 
+// ============================================================
+// UPDATE DTO – all fields optional, only receipt-table columns
+// ============================================================
 export interface UpdateReceiptDTO {
-  merchant?: string;
-  date?: string;
-  time?: string;
+  // ---- Receipt fields ----
+  merchantId?: string;
+  locationId?: string;
+  subtotalAmount?: number;
+  taxAmount?: number;
+  itemsCount?: number; // optional – will be auto‑computed from items if not provided
+  imagePath?: string;
+
+  // ---- Transaction fields (for updating the linked transaction) ----
+  date?: string; // ISO datetime
+  totalAmount?: number; // new total
   currency?: string;
-  total?: number;
+  paymentType?: string;
+
+  // ---- Items (full replacement) ----
   items?: {
-    id?: string;
-    name: string;
+    id?: string; // if present, update existing; if absent, insert new
+    rawName: string;
     quantity: number;
-    unit: string;
-    price: number;
+    unitPrice: number;
+    totalPrice: number;
+    discountAmount?: number;
+    unitOfMeasure?: string;
   }[];
 }
 
+// ============================================================
+// LIST RESPONSE & QUERY PARAMS
+// ============================================================
 export interface ReceiptsListResponse {
   receipts: Receipt[];
   total: number;
@@ -63,14 +82,23 @@ export interface ReceiptsListResponse {
 export interface QueryParams {
   page?: number;
   limit?: number;
-  search?: string;
-  sortBy?: "date" | "merchant" | "total" | string; // Allow string but restrict in usage
-  sortOrder?: "ASC" | "DESC" | string;
-  dateFrom?: string;
+  search?: string; // search by merchant name or item raw_name
+  sortBy?: "date" | "merchant" | "total" | "created_at" | "updated_at";
+  sortOrder?: "ASC" | "DESC";
+  // Date filters
+  dateFrom?: string; // ISO date string
   dateTo?: string;
+  // Amount filters
   minTotal?: number;
   maxTotal?: number;
-  currency?: string;
+  currency?: string; // e.g., "USD", "PLN"
+  // Additional filters (optional)
+  merchantId?: string;
+  locationId?: string;
+  minSubtotal?: number;
+  maxSubtotal?: number;
+  minTax?: number;
+  maxTax?: number;
 }
 
 export interface ReceiptItem {
@@ -86,6 +114,8 @@ export interface ReceiptItem {
   normalized_quantity?: number | null;
   normalized_unit?: string | null;
   discount_amount?: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ReceiptFile {

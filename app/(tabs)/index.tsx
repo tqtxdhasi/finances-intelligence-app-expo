@@ -1,186 +1,148 @@
-// app/screens/ReceiptsScreen.tsx
+// app/screens/TransactionsScreen.tsx
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
-  FlatList,
+  Alert,
+  SectionList,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 
-import { useGroupedReceipts } from "@/hooks/receipt/useGroupedReceipts";
+import { EmptyState } from "@/components/data/EmptyState";
+import TransactionItem from "@/components/TransactionItem";
 import { useTheme } from "@/utils/theme";
 import Header from "../../components/Header";
-import ReceiptItem from "../../components/ReceiptItem";
-import SearchBar from "../../components/SearchBar";
 import TimelineHeader from "../../components/TimelineHeader";
 
-interface FilterState {
-  dateFrom: string;
-  dateTo: string;
-  category: string;
-  minPrice: string;
-  maxPrice: string;
-  currency: string;
+import { getAllTransactions } from "@/hooks/transaction/getAllTransactions";
+import { Transaction } from "@/types/transaction";
+
+// SectionList expects sections to have a 'data' array field
+interface TransactionSection {
+  date: string;
+  totalAmount: number;
+  data: Transaction[];
 }
 
-export default function ReceiptsScreen() {
+export default function TransactionsScreen() {
   const router = useRouter();
-  const { colors, styles: themeStyles } = useTheme();
-  const [searchText, setSearchText] = useState("");
-  const [sortOption, setSortOption] = useState("date_desc");
-  const [filters, setFilters] = useState<FilterState>({
-    dateFrom: "",
-    dateTo: "",
-    category: "",
-    minPrice: "",
-    maxPrice: "",
-    currency: "",
-  });
+  const { colors } = useTheme();
 
-  // Build API params from UI state
-  const apiParams = useMemo(
-    () => ({
-      search: searchText || undefined,
-      dateFrom: filters.dateFrom || undefined,
-      dateTo: filters.dateTo || undefined,
-      minTotal: filters.minPrice ? parseFloat(filters.minPrice) : undefined,
-      maxTotal: filters.maxPrice ? parseFloat(filters.maxPrice) : undefined,
-      currency: filters.currency || undefined,
-      sortBy: sortOption.includes("date")
-        ? "date"
-        : sortOption.includes("total")
-          ? "total"
-          : "merchant",
-      sortOrder: sortOption.includes("desc") ? "DESC" : "ASC",
-    }),
-    [searchText, filters, sortOption],
+  // --- State ---
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+
+  const isFetching = useRef(false);
+
+  // --- Fetch Logic ---
+  const loadTransactions = useCallback(
+    async (pageNum: number, isRefresh: boolean) => {
+      if (isFetching.current) return;
+      isFetching.current = true;
+
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+
+      try {
+        const response = await getAllTransactions({ page: pageNum, limit: 20 });
+
+        setTransactions((prev) =>
+          isRefresh
+            ? response.transactions
+            : [...prev, ...response.transactions],
+        );
+        setHasMore(response.hasMore);
+        setPage(pageNum);
+      } catch (error) {
+        console.error("Failed to load transactions:", error);
+        Alert.alert("Error", "Failed to load transactions");
+      } finally {
+        isFetching.current = false;
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [],
   );
 
-  // Use the grouped receipts hook with the current params
-  const {
-    groupedReceipts,
-    loading,
-    refreshing,
-    hasMore,
-    loadMore,
-    refresh,
-    updateFilters,
-    total,
-  } = useGroupedReceipts(apiParams);
-
-  // Whenever apiParams changes, trigger a refresh
+  // Initial load
   useEffect(() => {
-    updateFilters(apiParams);
-  }, [apiParams, updateFilters]);
+    loadTransactions(1, true);
+  }, [loadTransactions]);
 
-  // Clear all filters and search
-  const handleClearFilters = () => {
-    setSearchText("");
-    setFilters({
-      dateFrom: "",
-      dateTo: "",
-      category: "",
-      minPrice: "",
-      maxPrice: "",
-      currency: "",
+  // --- UI Memoization mapped into SectionList Format ---
+  const sections = useMemo(() => {
+    const groups: Record<string, TransactionSection> = {};
+
+    transactions.forEach((txn) => {
+      const date = txn.date.split("T")[0];
+      if (!groups[date]) {
+        groups[date] = { date, totalAmount: 0, data: [] };
+      }
+      groups[date].data.push(txn);
+      groups[date].totalAmount += txn.amount;
     });
-    setSortOption("date_desc");
-  };
 
-  // Grouped receipt type
-  interface GroupedReceipt {
-    date: string;
-    receipts: any[];
-    totalAmount: number;
-  }
-
-  const renderGroupedReceipt = ({ item }: { item: GroupedReceipt }) => (
-    <View>
-      <TimelineHeader date={item.date} totalAmount={item.totalAmount} />
-      {item.receipts.map((receipt) => (
-        <ReceiptItem key={receipt.id} item={receipt} viewMode="list" />
-      ))}
-    </View>
-  );
-
-  // Determine empty state message
-  const renderEmptyState = () => {
-    if (total === 0) {
-      return (
-        <View style={styles.emptyContainer}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            ✨ No receipts yet
-          </Text>
-          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            Start tracking your expenses by adding your first receipt.
-          </Text>
-          <TouchableOpacity
-            style={[styles.addButton, { backgroundColor: colors.accent }]}
-            onPress={() => router.push("/(tabs)/add")}
-          >
-            <Text style={[styles.addButtonText, { color: colors.text }]}>
-              + Add New Receipt
-            </Text>
-          </TouchableOpacity>
-        </View>
-      );
-    } else if (groupedReceipts.length === 0) {
-      return (
-        <View style={styles.emptyContainer}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            🔍 No matching receipts
-          </Text>
-          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            Try adjusting your search or filters.
-          </Text>
-          <TouchableOpacity
-            style={[
-              styles.clearButton,
-              { backgroundColor: colors.surfaceLight },
-            ]}
-            onPress={handleClearFilters}
-          >
-            <Text style={[styles.clearButtonText, { color: colors.text }]}>
-              Clear Filters
-            </Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-    return null;
-  };
+    return Object.values(groups).sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+  }, [transactions]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
-        title="Receipts"
-        onAddReceiptPress={() => router.push("/(tabs)/add")}
+        title="Transactions"
+        onAddTransactionPress={() => router.push("/transaction/add")}
       />
 
-      <SearchBar
-        value={searchText}
-        onChangeText={setSearchText}
-        placeholder="Search merchant..."
-      />
-
-      <FlatList
-        data={groupedReceipts}
-        renderItem={renderGroupedReceipt}
-        keyExtractor={(item) => item.date}
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id} // Extracts id directly from Transaction
         contentContainerStyle={styles.listContainer}
-        onEndReached={loadMore}
+        onEndReached={() => {
+          if (!loading && hasMore) {
+            loadTransactions(page + 1, false);
+          }
+        }}
         onEndReachedThreshold={0.2}
-        onRefresh={refresh}
+        onRefresh={() => loadTransactions(1, true)}
         refreshing={refreshing}
+        renderSectionHeader={({ section: { date, totalAmount } }) => (
+          <TimelineHeader date={date} totalAmount={totalAmount} />
+        )}
+        renderItem={({ item }) => (
+          <TransactionItem transaction={item} viewMode="list" />
+        )}
         ListFooterComponent={
           loading ? (
-            <ActivityIndicator size="large" color={colors.accent} />
+            <ActivityIndicator
+              size="large"
+              color={colors.accent}
+              style={{ marginVertical: 10 }}
+            />
           ) : null
         }
-        ListEmptyComponent={!loading ? renderEmptyState() : null}
+        ListEmptyComponent={
+          !loading ? (
+            <EmptyState
+              icon="receipt-outline"
+              title="✨ No transactions yet"
+              subtitle="Start tracking your finances by adding your first transaction."
+              buttonText="+ Add New Transaction"
+              onPress={() => router.push("/transaction/add")}
+            />
+          ) : null
+        }
       />
     </View>
   );
@@ -193,39 +155,5 @@ const styles = StyleSheet.create({
   listContainer: {
     paddingBottom: 20,
     flexGrow: 1,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 32,
-  },
-  emptyTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 12,
-  },
-  emptyText: {
-    fontSize: 16,
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  addButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-  },
-  addButtonText: {
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  clearButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-  },
-  clearButtonText: {
-    fontSize: 16,
-    fontWeight: "bold",
   },
 });

@@ -23,9 +23,10 @@ export async function getMerchantById(
     SELECT 
       m.*, 
       COUNT(DISTINCT r.id) AS receiptCount, 
-      COALESCE(SUM(r.total_amount), 0) AS totalSpent
+      COALESCE(SUM(t.amount), 0) AS totalSpent
     FROM merchants m
     LEFT JOIN receipts r ON m.id = r.merchant_id
+    LEFT JOIN transactions t ON r.transaction_id = t.id
     WHERE m.id = ?
     GROUP BY m.id
   `;

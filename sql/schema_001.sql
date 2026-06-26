@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS product_aliases (
 CREATE TABLE IF NOT EXISTS transactions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer')),
+  type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
   date DATETIME NOT NULL,
   amount INTEGER NOT NULL, 
   currency TEXT DEFAULT 'USD',

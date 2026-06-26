@@ -49,20 +49,41 @@ export const MerchantsListItem: React.FC<MerchantsListItemProps> = ({
         >
           {merchant.name}
         </Text>
+        <Text style={[styles.listItemStat, { color: colors.textSecondary }]}>
+          {`${currency} ${merchant.totalSpent?.toFixed(2)} spent`}
+        </Text>
         {merchant.locations && merchant.locations.length > 0 && (
           <Text style={[styles.locationCount, { color: colors.accent }]}>
             {merchant.locations.length} location
             {merchant.locations.length !== 1 ? "s" : ""}
           </Text>
         )}
-        <Text style={[styles.listItemStat, { color: colors.textSecondary }]}>
-          {merchant.receiptCount} receipt
-          {merchant.receiptCount !== 1 ? "s" : ""}
-        </Text>
-        <Text style={[styles.listItemStat, { color: colors.textSecondary }]}>
-          {`${currency} ${merchant.totalSpent?.toFixed(2)} spent`}
-        </Text>
+
+        {/* Icons + numbers row */}
+        <View style={styles.statsRow}>
+          <View style={styles.statItem}>
+            <Ionicons
+              name="receipt-outline"
+              size={14}
+              color={colors.textSecondary}
+            />
+            <Text style={[styles.statNumber, { color: colors.textSecondary }]}>
+              {merchant.receiptCount}
+            </Text>
+          </View>
+          <View style={styles.statItem}>
+            <Ionicons
+              name="card-outline"
+              size={14}
+              color={colors.textSecondary}
+            />
+            <Text style={[styles.statNumber, { color: colors.textSecondary }]}>
+              {merchant.receiptCount}
+            </Text>
+          </View>
+        </View>
       </View>
+
       <View style={styles.actions}>
         <DeleteButton
           merchant={merchant}
@@ -118,5 +139,20 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     gap: 16,
+  },
+  statsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 2,
+    gap: 12,
+  },
+  statItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  statNumber: {
+    fontSize: 12,
+    fontWeight: "500",
   },
 });

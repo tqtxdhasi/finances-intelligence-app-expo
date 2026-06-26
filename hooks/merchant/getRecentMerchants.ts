@@ -19,12 +19,16 @@ async function getLocationsForMerchant(
 export async function getRecentMerchants(
   limit = 10,
 ): Promise<MerchantWithStats[]> {
+  // ✅ Use view_legacy_receipts instead of receipts
   const sql = `
-    SELECT m.*, COUNT(r.id) as receiptCount, COALESCE(SUM(r.total_amount), 0) as totalSpent
+    SELECT 
+      m.*, 
+      COUNT(v.id) as receiptCount, 
+      COALESCE(SUM(v.total_amount), 0) as totalSpent
     FROM merchants m
-    LEFT JOIN receipts r ON r.merchant_id = m.id
+    LEFT JOIN view_legacy_receipts v ON v.merchant_id = m.id
     GROUP BY m.id
-    ORDER BY MAX(r.date) DESC, receiptCount DESC
+    ORDER BY MAX(v.date) DESC, receiptCount DESC
     LIMIT ?
   `;
   const merchants = await executeQuery(sql, [limit]);

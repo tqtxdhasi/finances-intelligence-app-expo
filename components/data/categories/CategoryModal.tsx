@@ -1,6 +1,8 @@
+// components/data/categories/CategoryModal.tsx
 import { executeQuery } from "@/hooks/executeQuery";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router"; // <-- added import
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,6 +14,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from "react-native";
 
@@ -36,11 +39,11 @@ export default function CategoryModal({
   onClose,
 }: CategoryModalProps) {
   const { colors } = useTheme();
+  const router = useRouter(); // <-- hook
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Fetch categories when modal opens
   useEffect(() => {
     if (!visible) {
       setSearchQuery("");
@@ -77,7 +80,6 @@ export default function CategoryModal({
 
   const renderItem = ({ item }: { item: Category }) => {
     const isSelected = selectedCategoryId === item.id;
-    // Indent based on level (optional)
     const indent = (item.level || 0) * 16;
 
     return (
@@ -99,6 +101,17 @@ export default function CategoryModal({
     );
   };
 
+  // Navigation handler
+  const handleAddCategory = () => {
+    onClose(); // close the modal first
+    router.push("/category/create");
+  };
+
+  const showEmptyState =
+    !loading && categories.length === 0 && searchQuery.trim() === "";
+  const showNoResults =
+    !loading && filteredCategories.length === 0 && searchQuery.trim() !== "";
+
   return (
     <Modal
       visible={visible}
@@ -110,51 +123,108 @@ export default function CategoryModal({
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <View style={styles.modalOverlay}>
-          <View
-            style={[styles.modalContainer, { backgroundColor: colors.surface }]}
-          >
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Select Category
-              </Text>
-              <TouchableOpacity onPress={onClose}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <TextInput
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={onClose}
+        >
+          <TouchableWithoutFeedback>
+            <View
               style={[
-                styles.modalSearch,
-                { backgroundColor: colors.surfaceLight, color: colors.text },
+                styles.modalContainer,
+                { backgroundColor: colors.surface },
               ]}
-              placeholder="Search categories..."
-              placeholderTextColor={colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus
-            />
-
-            {loading ? (
-              <View style={styles.loaderContainer}>
-                <ActivityIndicator size="large" color={colors.accent} />
+            >
+              {/* Header – keeps close button on the right */}
+              <View style={styles.modalHeader}>
+                <View style={styles.modalTitleContainer}>
+                  {!showEmptyState && (
+                    <Text style={[styles.modalTitle, { color: colors.text }]}>
+                      Select Category
+                    </Text>
+                  )}
+                </View>
+                <TouchableOpacity onPress={onClose}>
+                  <Ionicons name="close" size={24} color={colors.text} />
+                </TouchableOpacity>
               </View>
-            ) : filteredCategories.length === 0 ? (
-              <Text style={[styles.noResults, { color: colors.textMuted }]}>
-                No matching categories
-              </Text>
-            ) : (
-              <FlatList
-                data={filteredCategories}
-                keyExtractor={(item) => item.id}
-                keyboardShouldPersistTaps="handled"
-                renderItem={renderItem}
-                style={styles.modalList}
-                contentContainerStyle={{ paddingBottom: 20 }}
-              />
-            )}
-          </View>
-        </View>
+
+              {!showEmptyState && (
+                <TextInput
+                  style={[
+                    styles.modalSearch,
+                    {
+                      backgroundColor: colors.surfaceLight,
+                      color: colors.text,
+                    },
+                  ]}
+                  placeholder="Search categories..."
+                  placeholderTextColor={colors.textMuted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  autoFocus
+                />
+              )}
+
+              {loading && (
+                <View style={styles.loaderContainer}>
+                  <ActivityIndicator size="large" color={colors.accent} />
+                </View>
+              )}
+
+              {showEmptyState && (
+                <View style={styles.emptyContainer}>
+                  <Ionicons
+                    name="list-outline"
+                    size={60}
+                    color={colors.textMuted}
+                  />
+                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                    No categories yet
+                  </Text>
+                  <Text
+                    style={[
+                      styles.emptySubtitle,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Add a category to organize your products and transactions.
+                  </Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.addButton,
+                      { backgroundColor: colors.accent },
+                    ]}
+                    onPress={handleAddCategory}
+                  >
+                    <Text style={[styles.addButtonText, { color: "#fff" }]}>
+                      + Add Category
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {showNoResults && (
+                <View style={styles.emptyContainer}>
+                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                    No matching categories for "{searchQuery}"
+                  </Text>
+                </View>
+              )}
+
+              {!loading && !showEmptyState && !showNoResults && (
+                <FlatList
+                  data={filteredCategories}
+                  keyExtractor={(item) => item.id}
+                  keyboardShouldPersistTaps="handled"
+                  renderItem={renderItem}
+                  style={styles.modalList}
+                  contentContainerStyle={{ paddingBottom: 20 }}
+                />
+              )}
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -180,6 +250,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 16,
   },
+  modalTitleContainer: {
+    flex: 1,
+  },
   modalTitle: { fontSize: 18, fontWeight: "bold" },
   modalSearch: {
     borderRadius: 8,
@@ -198,9 +271,37 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   modalItemText: { fontSize: 16 },
-  noResults: { textAlign: "center", marginTop: 20, fontSize: 16 },
   loaderContainer: {
     paddingVertical: 40,
     alignItems: "center",
+  },
+  emptyContainer: {
+    alignItems: "center",
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    textAlign: "center",
+    marginHorizontal: 20,
+    marginBottom: 20,
+  },
+  emptyText: {
+    fontSize: 16,
+    textAlign: "center",
+    marginVertical: 20,
+  },
+  addButton: {
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+  },
+  addButtonText: {
+    fontSize: 16,
+    fontWeight: "bold",
   },
 });

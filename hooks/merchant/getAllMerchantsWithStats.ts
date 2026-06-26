@@ -1,8 +1,7 @@
 // lib/db/merchants/getAllMerchantsWithStats.ts
 import { Location, Merchant } from "@/types/data";
-import { executeQuery } from "../executeQuery";
-// hooks/merchant/useMerchants.ts
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { executeQuery } from "../executeQuery";
 
 export const MERCHANTS_QUERY_KEY = ["merchants"] as const;
 
@@ -39,7 +38,6 @@ export interface MerchantWithStats extends Merchant {
   totalSpent: number;
   locations: Location[];
 }
-
 export async function getAllMerchantsWithStats(): Promise<MerchantWithStats[]> {
   const sql = `
     SELECT 
@@ -54,7 +52,7 @@ export async function getAllMerchantsWithStats(): Promise<MerchantWithStats[]> {
       m.created_at,
       m.updated_at,
       COUNT(DISTINCT r.id) AS receiptCount,
-      COALESCE(SUM(r.total_amount), 0) AS totalSpent,
+      COALESCE(SUM(t.amount), 0) AS totalSpent,
       COALESCE(
         json_group_array(
           DISTINCT json_object(
@@ -72,6 +70,7 @@ export async function getAllMerchantsWithStats(): Promise<MerchantWithStats[]> {
       ) AS locations_json
     FROM merchants m
     LEFT JOIN receipts r ON m.id = r.merchant_id
+    LEFT JOIN transactions t ON r.transaction_id = t.id
     LEFT JOIN merchant_locations ml ON m.id = ml.merchant_id
     LEFT JOIN locations l ON ml.location_id = l.id
     GROUP BY m.id

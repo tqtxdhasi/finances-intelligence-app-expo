@@ -1,5 +1,5 @@
 // components/add/ReceiptItemCard.tsx
-import { FormReceiptItem } from "@/app/(tabs)/add";
+import { FormReceiptItem } from "@/app/receipt/add";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useLayoutEffect, useState } from "react";

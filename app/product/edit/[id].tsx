@@ -1,5 +1,5 @@
 // app/product/edit.tsx
-import CategoryModal from "@/components/data/categories/CategoryModal";
+import CategoryField from "@/components/add/CategoryField"; // NEW
 import { useDeleteProduct } from "@/hooks/product/deleteProductById";
 import { useProductById } from "@/hooks/product/getProductById";
 import {
@@ -27,20 +27,16 @@ export default function EditProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { currency: userCurrency } = useSettingsStore();
 
-  // Fetch product data (includes aliases)
   const { data: product, isLoading, error } = useProductById(id);
   const { mutate: updateProduct, isPending: isUpdating } = useUpdateProduct();
   const { mutate: deleteProduct, isPending: isDeleting } = useDeleteProduct();
 
-  // Form state
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState("");
   const [aliases, setAliases] = useState<string[]>([]);
   const [currentAlias, setCurrentAlias] = useState("");
-  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
 
-  // Populate form when product loads
   useEffect(() => {
     if (product) {
       setName(product.name);
@@ -64,7 +60,6 @@ export default function EditProductScreen() {
   const handleSelectCategory = (id: string, name: string) => {
     setCategoryId(id);
     setCategoryName(name);
-    setCategoryModalVisible(false);
   };
 
   const handleUpdate = () => {
@@ -186,25 +181,16 @@ export default function EditProductScreen() {
           editable={!isUpdating}
         />
 
-        {/* Category Selection */}
-        <Text style={[styles.label, { color: colors.text }]}>Category</Text>
-        <TouchableOpacity
-          style={[
-            styles.dropdownButton,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-            },
-          ]}
-          onPress={() => setCategoryModalVisible(true)}
-        >
-          <Text style={[styles.dropdownButtonText, { color: colors.text }]}>
-            {categoryName || "Select a category"}
-          </Text>
-          <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
-        </TouchableOpacity>
+        {/* Category Field - REPLACED */}
+        <CategoryField
+          categoryId={categoryId}
+          categoryName={categoryName}
+          onCategorySelect={handleSelectCategory}
+          label="Category"
+          placeholder="Select a category"
+        />
 
-        {/* Aliases Management */}
+        {/* Aliases (unchanged) */}
         <Text style={[styles.label, { color: colors.text }]}>
           Receipt Name Aliases
         </Text>
@@ -264,13 +250,6 @@ export default function EditProductScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-
-      <CategoryModal
-        visible={categoryModalVisible}
-        selectedCategoryId={categoryId}
-        onSelectCategory={handleSelectCategory}
-        onClose={() => setCategoryModalVisible(false)}
-      />
     </ScrollView>
   );
 }
@@ -337,11 +316,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginRight: 6,
   },
-  statsContainer: { marginTop: 32, marginBottom: 16 },
-  statsTitle: { fontSize: 18, fontWeight: "bold", marginBottom: 12 },
-  statBox: { borderRadius: 8, padding: 12, marginBottom: 8 },
-  statLabel: { fontSize: 12, marginBottom: 4 },
-  statValue: { fontSize: 20, fontWeight: "bold" },
   saveButton: {
     borderRadius: 12,
     paddingVertical: 16,
@@ -350,15 +324,4 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   saveButtonText: { fontSize: 18, fontWeight: "bold" },
-  dropdownButton: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    marginTop: 8,
-  },
-  dropdownButtonText: { fontSize: 16 },
 });

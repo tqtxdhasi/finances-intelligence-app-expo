@@ -1,5 +1,5 @@
+// components/add/TimePickerModal.tsx
 import { useTheme } from "@/utils/theme";
-import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import React from "react";
 import {
@@ -35,7 +35,11 @@ export default function TimePickerModal({
       visible={visible}
       onRequestClose={onCancel}
     >
-      <View style={styles.modalOverlay}>
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={onCancel}
+      >
         <View
           style={[
             styles.modalContainer,
@@ -46,9 +50,6 @@ export default function TimePickerModal({
             <Text style={[styles.modalTitle, { color: colors.text }]}>
               Select Time
             </Text>
-            <TouchableOpacity onPress={onCancel}>
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
-            </TouchableOpacity>
           </View>
 
           <DateTimePicker
@@ -62,36 +63,34 @@ export default function TimePickerModal({
             themeVariant={colors.background === "#000" ? "dark" : "light"}
           />
 
-          <View style={styles.modalButtonContainer}>
+          <View style={styles.buttonRow}>
             <TouchableOpacity
               style={[
-                styles.modalConfirmButton,
+                styles.button,
+                styles.confirmButton,
                 { backgroundColor: colors.accent },
               ]}
               onPress={onConfirm}
             >
-              <Text
-                style={[styles.modalConfirmButtonText, { color: colors.text }]}
-              >
+              <Text style={[styles.buttonText, { color: "#fff" }]}>
                 Confirm
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[
-                styles.modalCancelButton,
+                styles.button,
+                styles.cancelButton,
                 { backgroundColor: colors.surfaceLight },
               ]}
               onPress={onCancel}
             >
-              <Text
-                style={[styles.modalCancelButtonText, { color: colors.text }]}
-              >
+              <Text style={[styles.buttonText, { color: colors.text }]}>
                 Cancel
               </Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
     </Modal>
   );
 }
@@ -110,10 +109,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
   },
   modalTitle: {
     fontSize: 20,
@@ -123,29 +119,26 @@ const styles = StyleSheet.create({
     width: "100%",
     borderRadius: 8,
   },
-  modalButtonContainer: {
+  buttonRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 20,
+    gap: 12,
   },
-  modalCancelButton: {
+  button: {
+    flex: 1,
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  cancelButton: {
     flex: 1,
     borderRadius: 8,
     paddingVertical: 12,
     marginLeft: 8,
     alignItems: "center",
   },
-  modalCancelButtonText: {
-    fontSize: 16,
-  },
-  modalConfirmButton: {
-    flex: 1,
-    borderRadius: 8,
-    paddingVertical: 12,
-    marginRight: 8,
-    alignItems: "center",
-  },
-  modalConfirmButtonText: {
+  confirmButton: {},
+  buttonText: {
     fontSize: 16,
     fontWeight: "bold",
   },

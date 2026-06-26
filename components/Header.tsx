@@ -5,20 +5,20 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 interface HeaderProps {
   title: string;
-  onAddReceiptPress: () => void;
+  onAddTransactionPress: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ title, onAddReceiptPress }) => {
+const Header: React.FC<HeaderProps> = ({ title, onAddTransactionPress }) => {
   const { colors, styles: themeStyles } = useTheme();
 
   return (
     <View style={styles.header}>
       <Text style={[themeStyles.title, styles.title]}>{title}</Text>
-      <TouchableOpacity onPress={onAddReceiptPress}>
+      <TouchableOpacity onPress={onAddTransactionPress}>
         <View style={styles.addButton}>
           <Ionicons name="add-circle-outline" size={24} color={colors.accent} />
           <Text style={[styles.addButtonText, { color: colors.accent }]}>
-            Add Receipt
+            Add Transaction
           </Text>
         </View>
       </TouchableOpacity>
