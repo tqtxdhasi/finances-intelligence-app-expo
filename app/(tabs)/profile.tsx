@@ -219,22 +219,15 @@ const styles = StyleSheet.create({
   container: {
     padding: 16,
   },
-  header: {
-    marginBottom: 24,
-    marginTop: 16,
-  },
+  header: {},
   headerTitle: {
     fontSize: 32,
   },
-  section: {
-    marginBottom: 20,
-  },
+  section: {},
   sectionTitle: {
     marginBottom: 16,
   },
   resetAppButton: {
-    marginTop: 30,
-    marginBottom: 20,
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,

@@ -13,9 +13,6 @@ export default function TabLayout() {
             if (route.name === "index") {
               return focused ? "receipt" : "receipt-outline";
             }
-            if (route.name === "add") {
-              return focused ? "add-circle" : "add-circle-outline";
-            }
             if (route.name === "analytics") {
               return focused ? "bar-chart" : "bar-chart-outline";
             }
@@ -44,7 +41,6 @@ export default function TabLayout() {
       })}
     >
       <Tabs.Screen name="index" options={{ title: "Transactions" }} />
-      <Tabs.Screen name="add" options={{ title: "Add" }} />
       <Tabs.Screen name="analytics" options={{ title: "Analytics" }} />
       <Tabs.Screen name="data" options={{ title: "Data" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
