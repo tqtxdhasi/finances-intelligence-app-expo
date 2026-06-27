@@ -1,4 +1,4 @@
-// app/screens/AddScreen.tsx
+// app/receipt/AddScreen.tsx
 import FilePreviewModal from "@/components/add/FilePreviewModal";
 import ReceiptItemsSection from "@/components/add/ReceiptItemsSection";
 import { useCreateReceipt } from "@/hooks/receipt/createReceipt";

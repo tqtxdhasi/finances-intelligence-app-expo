@@ -2,7 +2,6 @@
 import { CreateReceiptDTO } from "@/types/receipt";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-// services/createReceipt.ts
 import { Receipt } from "@/types/receipt";
 import { generateId } from "../category/createCategory";
 import { executeQuery } from "../executeQuery";
