@@ -1,15 +1,15 @@
 // components/merchants/MerchantsListItem.tsx
 import { useSettingsStore } from "@/stores/settingsStore";
-import { Merchant } from "@/types/data";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { DeleteButton } from "./DeleteButton";
+import { MerchantWithStats } from "@/types/merchant";
 
 interface MerchantsListItemProps {
-  merchant: Merchant;
+  merchant: MerchantWithStats;
   onDeleteSuccess: () => void;
 }
 

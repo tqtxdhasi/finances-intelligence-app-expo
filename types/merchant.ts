@@ -49,3 +49,8 @@ export interface UpdateMerchantDTO {
   tax_registration_id?: string | null;
   locations?: Location[]; // full replacement of linked locations
 }
+
+export interface MerchantWithStats extends Merchant {
+  receiptCount: number; // made required (always provided by the query)
+  totalSpent: number; // made required
+}

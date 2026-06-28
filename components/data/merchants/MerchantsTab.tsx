@@ -1,5 +1,5 @@
-// components/merchants/MerchantsTab.tsx (updated)
-import { useMerchants } from "@/hooks/merchant/getAllMerchantsWithStats";
+// components/merchants/MerchantsTab.tsx
+import { useGetAllMerchantsWithStats } from "@/hooks/merchant/useGetAllMerchantsWithStats";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -28,7 +28,7 @@ export const MerchantsTab = () => {
     error,
     isFetching,
     refetch,
-  } = useMerchants();
+  } = useGetAllMerchantsWithStats();
 
   const onRefresh = useCallback(() => refetch(), [refetch]);
   const handleAddMerchant = useCallback(
@@ -67,7 +67,7 @@ export const MerchantsTab = () => {
 
   const totalReceipts = merchants.reduce((sum, m) => sum + m.receiptCount, 0);
   const totalLocations = merchants.reduce(
-    (sum, m) => sum + m.locations.length,
+    (sum, m) => sum + (m.locations?.length ?? 0),
     0,
   );
   const stats = [
@@ -118,7 +118,6 @@ export const MerchantsTab = () => {
   );
 };
 
-// Keep existing styles (same as before) – we can also extract shared styles later if needed.
 const styles = StyleSheet.create({
   loadingContainer: { flex: 1, paddingTop: 20 },
   loadingText: { textAlign: "center", marginVertical: 12, fontSize: 14 },

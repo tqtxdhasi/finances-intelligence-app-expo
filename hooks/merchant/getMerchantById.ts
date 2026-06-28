@@ -1,7 +1,7 @@
 // lib/db/merchants/getMerchantById.ts
 import { Location } from "@/types/data";
+import { MerchantWithStats } from "@/types/merchant";
 import { executeQuery } from "../executeQuery";
-import type { MerchantWithStats } from "./getAllMerchantsWithStats";
 
 async function getLocationsForMerchant(
   merchantId: string,
