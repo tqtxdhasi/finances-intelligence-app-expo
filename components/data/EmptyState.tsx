@@ -23,7 +23,7 @@ export const EmptyState = ({
 
   return (
     <View style={styles.emptyContainer}>
-      <Ionicons name={icon} size={60} color={colors.accent} />
+      <Ionicons name={icon} size={60} color={colors.textMuted} />
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
         {subtitle}
