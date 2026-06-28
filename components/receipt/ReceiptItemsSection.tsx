@@ -1,24 +1,27 @@
-import { Item } from "@/types/receipt";
+// components/receipt/ReceiptItemsSection.tsx
+import { FormReceiptItem } from "@/app/receipt/add";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import ReceiptItemCard from "./ReceiptItemCard";
+import ReceiptItemCard from "../add/ReceiptItemCard";
 
 interface Props {
-  items: Item[];
+  items: FormReceiptItem[]; // Use the same type as the add screen
+  isEditing: boolean; // controls whether the "Add Item" button is visible
+  currency: string;
+  onUpdateItem: (id: string, updates: Partial<FormReceiptItem>) => void;
   onAddItem: () => void;
-  onUpdateItem: (id: string, updates: Partial<Item>) => void;
   onRemoveItem: (id: string) => void;
-  originalCurrency: string;
 }
 
 export const ReceiptItemsSection: React.FC<Props> = ({
   items,
-  onAddItem,
+  isEditing,
+  currency,
   onUpdateItem,
+  onAddItem,
   onRemoveItem,
-  originalCurrency,
 }) => {
   const { colors, styles: themeStyles } = useTheme();
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
@@ -47,13 +50,15 @@ export const ReceiptItemsSection: React.FC<Props> = ({
         }}
       >
         <Text style={[themeStyles.title, { fontSize: 18 }]}>Items *</Text>
-        <TouchableOpacity
-          style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-          onPress={onAddItem}
-        >
-          <Ionicons name="add-circle" size={24} color={colors.accent} />
-          <Text style={{ color: colors.accent, fontSize: 14 }}>Add Item</Text>
-        </TouchableOpacity>
+        {isEditing && (
+          <TouchableOpacity
+            style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+            onPress={onAddItem}
+          >
+            <Ionicons name="add-circle" size={24} color={colors.accent} />
+            <Text style={{ color: colors.accent, fontSize: 14 }}>Add Item</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {items.map((item) => (
@@ -62,7 +67,7 @@ export const ReceiptItemsSection: React.FC<Props> = ({
           item={item}
           onUpdate={(updates) => onUpdateItem(item.id, updates)}
           onRemove={() => onRemoveItem(item.id)}
-          currency={originalCurrency}
+          currency={currency}
           isExpanded={expandedItemId === item.id}
           onToggleExpand={() => toggleExpand(item.id)}
         />

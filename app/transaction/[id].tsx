@@ -52,6 +52,12 @@ export default function TransactionDetailScreen() {
     );
   };
 
+  const navigateToReceipt = () => {
+    if (transaction?.receipt_id) {
+      router.push(`/receipt/${transaction.receipt_id}`);
+    }
+  };
+
   if (isLoading) {
     return (
       <View
@@ -129,7 +135,7 @@ export default function TransactionDetailScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Main Card */}
+      {/* Main Transaction Card */}
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
         {/* Type & Amount */}
         <View style={styles.amountRow}>
@@ -173,17 +179,6 @@ export default function TransactionDetailScreen() {
             <Text style={[styles.detailText, { color: colors.text }]}>
               {transaction.merchant_name}
             </Text>
-          </View>
-        )}
-
-        {/* Receipt image thumbnail */}
-        {transaction.receipt_image && (
-          <View style={styles.imageContainer}>
-            <Image
-              source={{ uri: transaction.receipt_image }}
-              style={styles.receiptImage}
-              resizeMode="cover"
-            />
           </View>
         )}
 
@@ -253,6 +248,90 @@ export default function TransactionDetailScreen() {
           )}
         </View>
       </View>
+
+      {/* Receipt Section (if attached) */}
+      {transaction.receipt_id && (
+        <View
+          style={[
+            styles.receiptCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.receiptHeader}>
+            <Ionicons name="receipt-outline" size={22} color={colors.accent} />
+            <Text style={[styles.receiptTitle, { color: colors.text }]}>
+              Receipt Details
+            </Text>
+          </View>
+
+          {/* Receipt image thumbnail */}
+          {transaction.receipt_image && (
+            <View style={styles.imageContainer}>
+              <Image
+                source={{ uri: transaction.receipt_image }}
+                style={styles.receiptImage}
+                resizeMode="cover"
+              />
+            </View>
+          )}
+
+          {/* Receipt summary */}
+          <View style={styles.receiptSummary}>
+            {transaction.receipt_subtotal != null && (
+              <View style={styles.summaryRow}>
+                <Text
+                  style={[styles.summaryLabel, { color: colors.textSecondary }]}
+                >
+                  Subtotal
+                </Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatCurrency(
+                    transaction.receipt_subtotal,
+                    transaction.currency,
+                  )}
+                </Text>
+              </View>
+            )}
+            {transaction.receipt_tax != null && transaction.receipt_tax > 0 && (
+              <View style={styles.summaryRow}>
+                <Text
+                  style={[styles.summaryLabel, { color: colors.textSecondary }]}
+                >
+                  Tax
+                </Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {formatCurrency(
+                    transaction.receipt_tax,
+                    transaction.currency,
+                  )}
+                </Text>
+              </View>
+            )}
+            <View style={styles.summaryRow}>
+              <Text
+                style={[styles.summaryLabel, { color: colors.textSecondary }]}
+              >
+                Items
+              </Text>
+              <Text style={[styles.summaryValue, { color: colors.text }]}>
+                {transaction.receipt_items_count ?? 0}
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.editReceiptButton,
+              { backgroundColor: colors.accent },
+            ]}
+            onPress={navigateToReceipt}
+          >
+            <Text style={[styles.editReceiptButtonText, { color: "#fff" }]}>
+              View / Edit Receipt
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -323,16 +402,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     flex: 1,
   },
-  imageContainer: {
-    marginVertical: 12,
-    borderRadius: 8,
-    overflow: "hidden",
-  },
-  receiptImage: {
-    width: "100%",
-    height: 200,
-    borderRadius: 8,
-  },
   metaContainer: {
     marginTop: 16,
     paddingTop: 12,
@@ -342,5 +411,58 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     marginTop: 4,
+  },
+  // Receipt card styles
+  receiptCard: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+  },
+  receiptHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  receiptTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  imageContainer: {
+    marginVertical: 8,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  receiptImage: {
+    width: "100%",
+    height: 180,
+    borderRadius: 8,
+  },
+  receiptSummary: {
+    marginVertical: 12,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 4,
+  },
+  summaryLabel: {
+    fontSize: 14,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  editReceiptButton: {
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginTop: 8,
+  },
+  editReceiptButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
 });

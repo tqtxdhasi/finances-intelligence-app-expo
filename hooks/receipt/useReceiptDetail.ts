@@ -26,10 +26,11 @@ interface EditableItem {
 }
 
 interface EditableReceipt {
+  merchant: string; // read‑only, but stored for display
   date: string;
+  time: string;
   currency: string;
   items: EditableItem[];
-  // merchant name is read‑only, not editable here
 }
 
 export const useReceiptDetail = (id: string) => {
@@ -44,11 +45,16 @@ export const useReceiptDetail = (id: string) => {
     try {
       const data = await getReceiptById(id);
       if (data) {
-        // Cast to extended type (your getReceiptById should return these joined fields)
         const receiptData = data as ReceiptWithDetails;
         setReceipt(receiptData);
+        // Split date and time
+        const dateParts = receiptData.date.split("T");
+        const dateStr = dateParts[0];
+        const timeStr = dateParts[1]?.slice(0, 8) || "";
         setEditData({
-          date: receiptData.date.split("T")[0],
+          merchant: receiptData.merchant_name || "",
+          date: dateStr,
+          time: timeStr,
           currency: receiptData.currency || "USD",
           items: (receiptData.items || []).map((item: ReceiptItem) => ({
             id: item.id,
@@ -75,7 +81,6 @@ export const useReceiptDetail = (id: string) => {
   const handleSave = async () => {
     if (!editData || !receipt) return;
 
-    // Validate – at least one item
     if (editData.items.length === 0) {
       Alert.alert("Error", "At least one item is required");
       return;
@@ -83,7 +88,6 @@ export const useReceiptDetail = (id: string) => {
 
     setSaving(true);
     try {
-      // Compute total from items
       const total = editData.items.reduce(
         (sum, item) =>
           sum +
@@ -91,13 +95,10 @@ export const useReceiptDetail = (id: string) => {
         0,
       );
 
-      // Build update DTO
       const updateDto: UpdateReceiptDTO = {
-        date: editData.date,
+        date: `${editData.date}T${editData.time || "00:00:00"}.000Z`,
         currency: editData.currency,
         totalAmount: total,
-        // Merchant name is read‑only – we don't update it here.
-        // If you need to update merchant name, you must update the merchants table separately.
         items: editData.items.map((item) => ({
           id: item.id.startsWith("temp-") ? undefined : item.id,
           rawName: item.name,
@@ -110,7 +111,6 @@ export const useReceiptDetail = (id: string) => {
       };
 
       await updateReceiptById(id, updateDto);
-      // Reload fresh data
       await loadReceipt();
       setIsEditing(false);
       Alert.alert("Success", "Receipt updated successfully");
@@ -153,8 +153,11 @@ export const useReceiptDetail = (id: string) => {
 
   const cancelEditing = () => {
     if (receipt) {
+      const dateParts = receipt.date.split("T");
       setEditData({
-        date: receipt.date.split("T")[0],
+        merchant: receipt.merchant_name || "",
+        date: dateParts[0],
+        time: dateParts[1]?.slice(0, 8) || "",
         currency: receipt.currency || "USD",
         items: (receipt.items || []).map((item: ReceiptItem) => ({
           id: item.id,
@@ -168,16 +171,13 @@ export const useReceiptDetail = (id: string) => {
     setIsEditing(false);
   };
 
-  const updateItem = (
-    itemId: string,
-    field: keyof EditableItem,
-    value: string,
-  ) => {
+  // Changed: accepts updates object instead of separate field+value
+  const updateItem = (itemId: string, updates: Partial<EditableItem>) => {
     if (!editData) return;
     setEditData({
       ...editData,
       items: editData.items.map((item) =>
-        item.id === itemId ? { ...item, [field]: value } : item,
+        item.id === itemId ? { ...item, ...updates } : item,
       ),
     });
   };

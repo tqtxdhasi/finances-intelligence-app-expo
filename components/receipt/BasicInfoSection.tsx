@@ -1,3 +1,4 @@
+// components/receipt/BasicInfoSection.tsx
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -57,7 +58,7 @@ export const BasicInfoSection: React.FC<Props> = ({
             placeholderTextColor={colors.textMuted}
           />
         ) : (
-          <Text style={[{ color: colors.text }]}>{receipt.merchant}</Text>
+          <Text style={[{ color: colors.text }]}>{editData.merchant}</Text>
         )}
       </View>
 
@@ -78,7 +79,7 @@ export const BasicInfoSection: React.FC<Props> = ({
               placeholderTextColor={colors.textMuted}
             />
           ) : (
-            <Text style={[{ color: colors.text }]}>{receipt.date}</Text>
+            <Text style={[{ color: colors.text }]}>{editData.date}</Text>
           )}
         </View>
 
@@ -98,7 +99,7 @@ export const BasicInfoSection: React.FC<Props> = ({
               placeholderTextColor={colors.textMuted}
             />
           ) : (
-            <Text style={[{ color: colors.text }]}>{receipt.time}</Text>
+            <Text style={[{ color: colors.text }]}>{editData.time}</Text>
           )}
         </View>
       </View>
@@ -143,7 +144,7 @@ export const BasicInfoSection: React.FC<Props> = ({
               />
             </>
           ) : (
-            <Text style={[{ color: colors.text }]}>{receipt.currency}</Text>
+            <Text style={[{ color: colors.text }]}>{editData.currency}</Text>
           )}
         </View>
         <View style={styles.totalField}>
@@ -196,9 +197,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 8,
   },
-
   total: {
-    alignItems: "center",
     fontSize: 20,
     fontWeight: "bold",
   },

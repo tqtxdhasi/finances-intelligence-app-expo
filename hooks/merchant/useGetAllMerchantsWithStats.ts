@@ -4,7 +4,7 @@ import { MerchantWithStats } from "@/types/merchant";
 import { useQuery } from "@tanstack/react-query";
 import { executeQuery } from "../executeQuery";
 
-export const MERCHANTS_QUERY_KEY = ["merchants"] as const;
+const MERCHANTS_QUERY_KEY = ["merchants"] as const;
 
 async function getAllMerchantsWithStats(): Promise<MerchantWithStats[]> {
   const sql = `

@@ -1,24 +1,34 @@
-import { Receipt } from "@/types/receipt";
+// lib/db/receipt/getReceiptById.ts
 import { executeQuery } from "../executeQuery";
 
-export const getReceiptById = async (id: string): Promise<Receipt | null> => {
-  // Get receipt
-  const receiptQuery = "SELECT * FROM receipts WHERE id = ?";
-  const receipts = await executeQuery(receiptQuery, [id]);
+export const getReceiptById = async (id: string): Promise<any | null> => {
+  const query = `
+    SELECT 
+      r.*,
+      t.date,
+      t.amount AS total_amount,
+      t.currency,
+      t.payment_type,
+      m.name AS merchant_name
+    FROM receipts r
+    LEFT JOIN transactions t ON r.transaction_id = t.id
+    LEFT JOIN merchants m ON r.merchant_id = m.id
+    WHERE r.id = ?
+  `;
 
-  if (!receipts.length) return null;
+  const rows = await executeQuery(query, [id]);
+  if (!rows || rows.length === 0) return null;
 
-  const receipt = receipts[0];
+  const receipt = rows[0];
 
-  // Get items
+  // Get receipt items
   const itemsQuery = `
     SELECT * FROM receipt_items 
     WHERE receipt_id = ? 
     ORDER BY created_at ASC
   `;
   const items = await executeQuery(itemsQuery, [id]);
+  receipt.items = items || [];
 
-  receipt.items = items;
-
-  return receipt as Receipt;
+  return receipt;
 };

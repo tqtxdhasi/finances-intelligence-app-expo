@@ -2,11 +2,17 @@
 import { Transaction } from "@/types/transaction";
 import { useQuery } from "@tanstack/react-query";
 import { executeQuery } from "../executeQuery";
+
 export interface TransactionDetail extends Transaction {
   merchant_name?: string | null;
   merchant_logo?: string | null;
   receipt_image?: string | null;
   category_name?: string | null;
+  // New receipt fields
+  receipt_id?: string | null;
+  receipt_subtotal?: number | null;
+  receipt_tax?: number | null;
+  receipt_items_count?: number | null;
 }
 
 export async function getTransactionById(
@@ -18,6 +24,10 @@ export async function getTransactionById(
       m.name AS merchant_name,
       m.merchant_logo,
       r.image_path AS receipt_image,
+      r.id AS receipt_id,
+      r.subtotal_amount AS receipt_subtotal,
+      r.tax_amount AS receipt_tax,
+      r.items_count AS receipt_items_count,
       c.name AS category_name
     FROM transactions t
     LEFT JOIN receipts r ON r.transaction_id = t.id
@@ -46,6 +56,10 @@ export async function getTransactionById(
     merchant_logo: row.merchant_logo,
     receipt_image: row.receipt_image,
     category_name: row.category_name,
+    receipt_id: row.receipt_id,
+    receipt_subtotal: row.receipt_subtotal,
+    receipt_tax: row.receipt_tax,
+    receipt_items_count: row.receipt_items_count,
   };
 }
 

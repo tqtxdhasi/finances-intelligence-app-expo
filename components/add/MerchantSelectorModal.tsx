@@ -1,10 +1,8 @@
 // components/add/MerchantSelectorModal.tsx
-import {
-  getRecentMerchants,
-  MerchantWithLocations,
-  searchMerchants,
-} from "@/hooks/merchant/getAllMerchants";
+import { getRecentMerchants } from "@/hooks/merchant/getRecentMerchants";
+import { searchMerchants } from "@/hooks/merchant/searchMerchants";
 import { Location } from "@/types/data";
+import { MerchantWithLocations } from "@/types/merchant";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";

@@ -1,11 +1,10 @@
-import { getMerchantById } from "@/hooks/merchant/getMerchantById";
-import { Merchant } from "@/types/data";
+import { useGetMerchantById } from "@/hooks/merchant/useGetMerchantById";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
 import {
-  Alert,
+  Image,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,36 +12,65 @@ import {
   View,
 } from "react-native";
 
+// Helper: format date with month name and seconds
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString);
+  return date.toLocaleString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+};
+
+// Reusable info row component
+const InfoRow = ({
+  label,
+  value,
+  condition = true,
+  labelColor,
+  valueColor,
+}: {
+  label: string;
+  value: string | number;
+  condition?: boolean;
+  labelColor?: string;
+  valueColor?: string;
+}) => {
+  if (!condition) return null;
+  return (
+    <View style={styles.infoRow}>
+      <Text style={[styles.label, { color: labelColor || "#666" }]}>
+        {label}:
+      </Text>
+      <Text style={[styles.value, { color: valueColor || "#000" }]}>
+        {value}
+      </Text>
+    </View>
+  );
+};
+
 export default function MerchantDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, theme, styles: themeStyles } = useTheme();
 
-  const [merchant, setMerchant] = useState<Merchant | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchMerchant();
-  }, [id]);
-
-  const fetchMerchant = async () => {
-    setLoading(true);
-    try {
-      const data = await getMerchantById(id);
-      setMerchant(data);
-    } catch (error) {
-      console.error("Failed to load merchant:", error);
-      Alert.alert("Error", "Failed to load merchant details");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Destructure refetch and isRefetching for pull-to-refresh
+  const {
+    data: merchant,
+    isLoading,
+    error,
+    refetch,
+    isRefetching,
+  } = useGetMerchantById(id);
 
   const handleEditPress = () => {
-    // Navigate to edit page instead of opening modal
     router.push(`/merchant/edit/${id}`);
   };
 
-  if (loading) {
+  // Loading state (initial load)
+  if (isLoading) {
     return (
       <View style={[themeStyles.container, styles.center]}>
         <Text style={{ color: colors.text }}>Loading...</Text>
@@ -50,13 +78,40 @@ export default function MerchantDetailScreen() {
     );
   }
 
-  if (!merchant) {
+  // Error or not found
+  if (error || !merchant) {
     return (
       <View style={[themeStyles.container, styles.center]}>
-        <Text style={{ color: colors.text }}>Merchant not found</Text>
+        <Text style={{ color: colors.text }}>
+          {error ? "Error loading merchant" : "Merchant not found"}
+        </Text>
       </View>
     );
   }
+
+  // Format total spent (assuming amount is stored in cents)
+  const formattedTotal = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(merchant.totalSpent / 100);
+
+  // Configuration for basic info fields
+  const basicInfoFields = [
+    { label: "Name", key: "name", always: true },
+    { label: "Also known as", key: "alternative_names" },
+    { label: "Domain", key: "domain" },
+    { label: "Industry", key: "industry_type" },
+    { label: "Country", key: "country_code" },
+    { label: "Tax ID", key: "tax_registration_id" },
+  ];
+
+  // Metadata fields with custom formatter
+  const metadataFields = [
+    { label: "Created", key: "created_at", formatter: formatDate },
+    { label: "Last Updated", key: "updated_at", formatter: formatDate },
+  ];
+
+  const getValue = (key: string) => (merchant as any)[key];
 
   return (
     <View
@@ -82,74 +137,60 @@ export default function MerchantDetailScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={refetch}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
+          />
+        }
       >
+        {/* Merchant Logo */}
+        {merchant.merchant_logo && (
+          <View style={styles.logoContainer}>
+            <Image
+              source={{ uri: merchant.merchant_logo }}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
+        )}
+
+        {/* Stats Card */}
+        <View style={themeStyles.card}>
+          <Text style={themeStyles.title}>Stats</Text>
+          <InfoRow
+            label="Receipts"
+            value={merchant.receiptCount}
+            labelColor={colors.textSecondary}
+            valueColor={colors.text}
+          />
+          <InfoRow
+            label="Total Spent"
+            value={formattedTotal}
+            labelColor={colors.textSecondary}
+            valueColor={colors.text}
+          />
+        </View>
+
         {/* Basic Information */}
         <View style={themeStyles.card}>
           <Text style={themeStyles.title}>Basic Information</Text>
-
-          <View style={styles.infoRow}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              Name:
-            </Text>
-            <Text style={[styles.value, { color: colors.text }]}>
-              {merchant.name}
-            </Text>
-          </View>
-
-          {merchant.alternative_names && (
-            <View style={styles.infoRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Also known as:
-              </Text>
-              <Text style={[styles.value, { color: colors.text }]}>
-                {merchant.alternative_names}
-              </Text>
-            </View>
-          )}
-
-          {merchant.domain && (
-            <View style={styles.infoRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Domain:
-              </Text>
-              <Text style={[styles.value, { color: colors.text }]}>
-                {merchant.domain}
-              </Text>
-            </View>
-          )}
-
-          {merchant.industry_type && (
-            <View style={styles.infoRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Industry:
-              </Text>
-              <Text style={[styles.value, { color: colors.text }]}>
-                {merchant.industry_type}
-              </Text>
-            </View>
-          )}
-
-          {merchant.country_code && (
-            <View style={styles.infoRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Country:
-              </Text>
-              <Text style={[styles.value, { color: colors.text }]}>
-                {merchant.country_code}
-              </Text>
-            </View>
-          )}
-
-          {merchant.tax_registration_id && (
-            <View style={styles.infoRow}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Tax ID:
-              </Text>
-              <Text style={[styles.value, { color: colors.text }]}>
-                {merchant.tax_registration_id}
-              </Text>
-            </View>
-          )}
+          {basicInfoFields.map((field) => {
+            const value = getValue(field.key);
+            const condition = field.always ? true : !!value;
+            return (
+              <InfoRow
+                key={field.key}
+                label={field.label}
+                value={value ?? ""}
+                condition={condition}
+                labelColor={colors.textSecondary}
+                valueColor={colors.text}
+              />
+            );
+          })}
         </View>
 
         {/* Locations */}
@@ -206,23 +247,22 @@ export default function MerchantDetailScreen() {
 
         {/* Metadata */}
         <View style={themeStyles.card}>
-          <Text style={themeStyles.title}>Metadata</Text>
-          <View style={styles.infoRow}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              Created:
-            </Text>
-            <Text style={[styles.value, { color: colors.text }]}>
-              {new Date(merchant.created_at).toLocaleDateString()}
-            </Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>
-              Last Updated:
-            </Text>
-            <Text style={[styles.value, { color: colors.text }]}>
-              {new Date(merchant.updated_at).toLocaleDateString()}
-            </Text>
-          </View>
+          {metadataFields.map((field) => {
+            const rawValue = getValue(field.key);
+            const value = field.formatter
+              ? field.formatter(rawValue)
+              : rawValue;
+            return (
+              <InfoRow
+                key={field.key}
+                label={field.label}
+                value={value}
+                condition={!!rawValue}
+                labelColor={colors.textSecondary}
+                valueColor={colors.text}
+              />
+            );
+          })}
         </View>
       </ScrollView>
     </View>
@@ -249,6 +289,7 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+    marginBottom: 24,
   },
   scrollContent: {
     paddingHorizontal: 12,
@@ -273,9 +314,7 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   locationItem: {
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
   },
   locationAddress: {
     fontSize: 14,
@@ -288,5 +327,15 @@ const styles = StyleSheet.create({
   noData: {
     fontSize: 14,
     fontStyle: "italic",
+  },
+  logoContainer: {
+    alignItems: "center",
+    marginVertical: 16,
+  },
+  logo: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: "#e1e1e1",
   },
 });

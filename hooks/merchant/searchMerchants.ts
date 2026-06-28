@@ -1,32 +1,22 @@
-// lib/db/merchants/searchMerchants.ts
-import { Location } from "@/types/data";
-import { MerchantWithStats } from "@/types/merchant";
+// hooks/merchant/searchMerchants.ts
+import { MerchantWithLocations } from "@/types/merchant";
 import { executeQuery } from "../executeQuery";
-
-async function getLocationsForMerchant(
-  merchantId: string,
-): Promise<Location[]> {
-  const sql = `
-    SELECT l.*
-    FROM locations l
-    JOIN merchant_locations ml ON ml.location_id = l.id
-    WHERE ml.merchant_id = ?
-    ORDER BY l.city, l.location_address
-  `;
-  return await executeQuery(sql, [merchantId]);
-}
 
 export async function searchMerchants(
   query: string,
-): Promise<MerchantWithStats[]> {
+): Promise<MerchantWithLocations[]> {
   if (!query.trim()) return [];
 
   const searchPattern = `%${query}%`;
   const sql = `
     SELECT m.*
     FROM merchants m
-    WHERE m.name LIKE ? OR m.alternative_names LIKE ?
-    ORDER BY 
+    WHERE m.name LIKE ? 
+      OR EXISTS (
+        SELECT 1 FROM json_each(m.alternative_names) 
+        WHERE value LIKE ?
+      )
+      ORDER BY 
       CASE WHEN m.name LIKE ? THEN 1 ELSE 2 END,
       m.name ASC
     LIMIT 20
@@ -37,15 +27,16 @@ export async function searchMerchants(
     `${query}%`,
   ]);
 
-  const result: MerchantWithStats[] = [];
+  const result: MerchantWithLocations[] = [];
   for (const merchant of merchants) {
-    const locations = await getLocationsForMerchant(merchant.id);
-    result.push({
-      ...merchant,
-      receiptCount: 0,
-      totalSpent: 0,
-      locations,
-    });
+    const locationsSql = `
+      SELECT l.* FROM locations l
+      JOIN merchant_locations ml ON ml.location_id = l.id
+      WHERE ml.merchant_id = ?
+      ORDER BY l.city, l.location_address
+    `;
+    const locations = await executeQuery(locationsSql, [merchant.id]);
+    result.push({ ...merchant, locations: locations || [] });
   }
   return result;
 }

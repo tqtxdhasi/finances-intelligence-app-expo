@@ -1,5 +1,5 @@
 // hooks/merchant/updateMerchantById.ts
-import { UpdateMerchantDTO } from "@/types/data";
+import { UpdateMerchantDTO } from "@/types/merchant";
 import { executeQuery } from "../executeQuery";
 
 export async function updateMerchantById(
@@ -17,7 +17,7 @@ export async function updateMerchantById(
     }
     if (data.alternative_names !== undefined) {
       updateFields.push("alternative_names = ?");
-      updateValues.push(data.alternative_names);
+      updateValues.push(JSON.stringify(data.alternative_names));
     }
     if (data.domain !== undefined) {
       updateFields.push("domain = ?");

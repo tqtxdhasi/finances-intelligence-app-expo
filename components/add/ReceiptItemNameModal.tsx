@@ -43,7 +43,7 @@ export default function ItemNameModal({
 
   const handleAddNewProduct = () => {
     onClose(); // Close the modal
-    router.push("/(tabs)/data"); // Navigate to data tab to add a new product
+    router.push("/product/create"); // Navigate to data tab to add a new product
   };
 
   return (
@@ -212,11 +212,6 @@ export default function ItemNameModal({
               }}
               onPress={handleAddNewProduct}
             >
-              <Ionicons
-                name="add-circle-outline"
-                size={20}
-                color={colors.text}
-              />
               <Text
                 style={{
                   color: colors.text,
@@ -224,7 +219,7 @@ export default function ItemNameModal({
                   fontWeight: "bold",
                 }}
               >
-                Add New Product
+                + Add New Product
               </Text>
             </TouchableOpacity>
           </View>

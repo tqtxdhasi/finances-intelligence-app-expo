@@ -1,5 +1,7 @@
+import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import countries from "i18n-iso-countries";
+import enLocale from "i18n-iso-countries/langs/en.json";
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
@@ -10,8 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-// Load English names (you can load other languages too)
-import enLocale from "i18n-iso-countries/langs/en.json";
 
 countries.registerLocale(enLocale);
 
@@ -30,6 +30,7 @@ export default function CountryModal({
   onClose,
   preferredCountry,
 }: Props) {
+  const { colors } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
 
   // Get all countries as an array of {code, name}
@@ -67,19 +68,37 @@ export default function CountryModal({
       visible={visible}
       onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
+      <View
+        style={[styles.modalOverlay, { backgroundColor: "rgba(0,0,0,0.5)" }]}
+      >
+        <View
+          style={[
+            styles.modalContainer,
+            {
+              backgroundColor: colors.surface,
+            },
+          ]}
+        >
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Country</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              Select Country
+            </Text>
             <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close" size={24} color="#fff" />
+              <Ionicons name="close" size={24} color={colors.text} />
             </TouchableOpacity>
           </View>
 
           <TextInput
-            style={styles.searchInput}
+            style={[
+              styles.searchInput,
+              {
+                backgroundColor: colors.surfaceLight,
+                color: colors.text,
+                borderColor: colors.border,
+              },
+            ]}
             placeholder="Search by name or code..."
-            placeholderTextColor="#aaa"
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
@@ -89,18 +108,32 @@ export default function CountryModal({
             keyExtractor={(item) => item.code}
             renderItem={({ item }) => (
               <TouchableOpacity
-                style={styles.countryItem}
+                style={[
+                  styles.countryItem,
+                  { borderBottomColor: colors.border },
+                ]}
                 onPress={() => {
                   onSelectCountry(item.code);
                   setSearchQuery("");
                 }}
               >
                 <View style={styles.countryItemInfo}>
-                  <Text style={styles.countryItemName}>{item.name}</Text>
-                  <Text style={styles.countryItemCode}>{item.code}</Text>
+                  <Text
+                    style={[styles.countryItemName, { color: colors.text }]}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.countryItemCode,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {item.code}
+                  </Text>
                 </View>
                 {selectedCountry === item.code && (
-                  <Ionicons name="checkmark" size={20} color="#ff9800" />
+                  <Ionicons name="checkmark" size={20} color={colors.accent} />
                 )}
               </TouchableOpacity>
             )}
@@ -115,12 +148,10 @@ export default function CountryModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "center",
     alignItems: "center",
   },
   modalContainer: {
-    backgroundColor: "#1e1e1e",
     borderRadius: 20,
     padding: 20,
     width: "90%",
@@ -135,16 +166,14 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#fff",
   },
   searchInput: {
-    backgroundColor: "#2a2a2a",
-    color: "#fff",
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
     marginBottom: 16,
+    borderWidth: 1,
   },
   countryList: {
     maxHeight: 300,
@@ -156,18 +185,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#333",
   },
   countryItemInfo: {
     flex: 1,
   },
   countryItemName: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },
   countryItemCode: {
-    color: "#aaa",
     fontSize: 12,
     marginTop: 2,
   },

@@ -1,6 +1,5 @@
-import { CreateMerchantDTO, Merchant } from "@/types/merchant";
+import { CreateMerchantDTO } from "@/types/merchant";
 import { executeQuery } from "../executeQuery";
-import { getMerchantById } from "./getMerchantById";
 
 const generateId = () => {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -8,7 +7,7 @@ const generateId = () => {
 
 export const createMerchant = async (
   data: CreateMerchantDTO,
-): Promise<Merchant> => {
+): Promise<void> => {
   const merchantId = generateId();
   const now = new Date().toISOString();
 
@@ -24,7 +23,7 @@ export const createMerchant = async (
   await executeQuery(merchantQuery, [
     merchantId,
     data.name,
-    data.alternative_names || null,
+    JSON.stringify(data.alternative_names) || null,
     data.domain || null,
     data.merchant_logo || null,
     data.industry_type || null,
@@ -69,7 +68,4 @@ export const createMerchant = async (
       await executeQuery(linkQuery, [merchantId, locationId]);
     }
   }
-
-  // 3. Return full merchant object (including its locations)
-  return getMerchantById(merchantId);
 };

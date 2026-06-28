@@ -1,6 +1,6 @@
 // components/merchants/DeleteButton.tsx
 import { deleteMerchantById } from "@/hooks/merchant/deleteMerchantById";
-import { Merchant } from "@/types/data";
+import { Merchant } from "@/types/merchant";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Alert, StyleSheet, TouchableOpacity } from "react-native";

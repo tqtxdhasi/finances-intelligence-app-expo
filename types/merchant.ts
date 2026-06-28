@@ -1,7 +1,11 @@
+// types/merchant.ts
+
+import { Location } from "./data";
+
 export interface Merchant {
   id: string;
   name: string;
-  alternative_names?: string | null;
+  alternative_names?: string[] | null;
   domain?: string | null;
   merchant_logo?: string | null;
   industry_type?: string | null;
@@ -29,28 +33,32 @@ export interface MerchantCategoryConstraint {
 // For merchant creation (matches your SQL insert)
 export interface CreateMerchantDTO {
   name: string;
-  alternative_names?: string;
-  domain?: string;
-  merchant_logo?: string;
-  industry_type?: string;
-  country_code?: string;
-  tax_registration_id?: string;
+  alternative_names?: string[] | null; // ✅ array, not string
+  domain?: string | null;
+  merchant_logo?: string | null;
+  industry_type?: string | null;
+  country_code?: string | null;
+  tax_registration_id?: string | null;
   locations?: Omit<Location, "id" | "created_at" | "updated_at">[];
 }
 
 // For editing a merchant (including its locations)
 export interface UpdateMerchantDTO {
   name?: string;
-  alternative_names?: string | null;
+  alternative_names?: string[] | null; // ✅ array
   domain?: string | null;
   merchant_logo?: string | null;
   industry_type?: string | null;
   country_code?: string | null;
   tax_registration_id?: string | null;
-  locations?: Location[]; // full replacement of linked locations
+  locations?: Location[];
+}
+
+export interface MerchantWithLocations extends Merchant {
+  locations: Location[]; // override to required
 }
 
 export interface MerchantWithStats extends Merchant {
-  receiptCount: number; // made required (always provided by the query)
-  totalSpent: number; // made required
+  receiptCount: number;
+  totalSpent: number;
 }
