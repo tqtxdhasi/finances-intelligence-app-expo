@@ -104,7 +104,7 @@ export default function CategoryModal({
   // Navigation handler
   const handleAddCategory = () => {
     onClose(); // close the modal first
-    router.push("/category/create");
+    router.push("/category/form");
   };
 
   const showEmptyState =

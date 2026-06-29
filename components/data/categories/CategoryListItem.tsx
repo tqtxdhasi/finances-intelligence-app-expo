@@ -10,6 +10,8 @@ interface CategoryListItemProps {
   isExpanded: boolean;
   onToggle: (id: string) => void;
   hasSubcategories: boolean;
+  onEdit: (category: Category) => void;
+  onDelete: (category: Category) => void;
 }
 
 export const CategoryListItem: React.FC<CategoryListItemProps> = ({
@@ -18,6 +20,8 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
   isExpanded,
   onToggle,
   hasSubcategories,
+  onEdit,
+  onDelete,
 }) => {
   const { colors } = useTheme();
 
@@ -28,6 +32,7 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
         { paddingLeft: 0 + level * 20, borderBottomColor: colors.border },
       ]}
       onPress={() => hasSubcategories && onToggle(category.id)}
+      activeOpacity={0.7}
     >
       <View style={styles.categoryContent}>
         {hasSubcategories && (
@@ -52,6 +57,24 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
         >
           {category.name}
         </Text>
+      </View>
+      <View style={styles.categoryActions}>
+        <TouchableOpacity
+          onPress={() => onEdit(category)}
+          style={styles.actionButton}
+        >
+          <Ionicons
+            name="pencil-outline"
+            size={20}
+            color={colors.textSecondary}
+          />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => onDelete(category)}
+          style={styles.actionButton}
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.error} />
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );

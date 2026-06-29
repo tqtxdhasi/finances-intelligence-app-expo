@@ -1,11 +1,11 @@
 // hooks/useCreateReceipt.ts
-import { CreateReceiptDTO } from "@/types/receipt";
+import { CreateReceiptDTO, Receipt } from "@/types/receipt";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { Receipt } from "@/types/receipt";
-import { generateId } from "../category/createCategory";
 import { executeQuery } from "../executeQuery";
-
+export const generateId = (): string => {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+};
 const getOrCreateDefaultCategory = async (): Promise<string> => {
   const defaultCategoryName = "Uncategorized";
   const findQuery = "SELECT id FROM categories WHERE name = ? LIMIT 1";

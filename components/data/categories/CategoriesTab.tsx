@@ -1,12 +1,13 @@
 // components/CategoriesTab.tsx
+import { useDeleteCategory } from "@/hooks/category/deleteCategoryById";
 import { useCategories } from "@/hooks/category/getAllCategories";
 import { Category, CategoryTreeNode } from "@/types/data";
 import { useTheme } from "@/utils/theme";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,9 +16,10 @@ import {
   View,
 } from "react-native";
 import { EmptyState } from "../EmptyState";
-import { LoadingSkeleton } from "../LoadingSkeleton";
 import { StatsBar } from "../StatsBar";
 import { CategoryTree } from "./CategoryTree";
+import { LoadingSkeleton } from "../LoadingSkeleton";
+import { Ionicons } from "@expo/vector-icons";
 
 export const CategoriesTab = () => {
   const { colors } = useTheme();
@@ -32,14 +34,13 @@ export const CategoriesTab = () => {
     error,
     isFetching,
     refetch,
-  } = useCategories({
-    sortBy: "name",
-    sortOrder: "ASC",
-  });
+  } = useCategories({ sortBy: "name", sortOrder: "ASC" });
+
+  const { mutate: deleteCategory } = useDeleteCategory();
 
   const onRefresh = useCallback(() => refetch(), [refetch]);
   const handleAddCategory = useCallback(() => {
-    router.push("/category/create");
+    router.push("/category/form");
   }, [router]);
 
   // Build category tree
@@ -48,11 +49,9 @@ export const CategoriesTab = () => {
   ): CategoryTreeNode[] => {
     const map = new Map<string, CategoryTreeNode>();
     const roots: CategoryTreeNode[] = [];
-
     flatCategories.forEach((cat) => {
       map.set(cat.id, { ...cat, subcategories: [] });
     });
-
     flatCategories.forEach((cat) => {
       const node = map.get(cat.id)!;
       if (cat.parent_id && map.has(cat.parent_id)) {
@@ -61,7 +60,6 @@ export const CategoriesTab = () => {
         roots.push(node);
       }
     });
-
     return roots;
   };
 
@@ -86,6 +84,35 @@ export const CategoriesTab = () => {
     { label: "Total Categories", value: totalCategories },
     { label: "Main Categories", value: mainCategories },
   ];
+
+  const handleEdit = (category: Category) => {
+    router.push(`/category/form?id=${category.id}`);
+  };
+
+  const handleDelete = (category: Category) => {
+    Alert.alert(
+      "Delete Category",
+      `Are you sure you want to delete "${category.name}"? This will also delete all subcategories.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            deleteCategory(category.id, {
+              onSuccess: () => {
+                Alert.alert("Success", "Category deleted");
+              },
+              onError: (err) => {
+                Alert.alert("Error", "Failed to delete category");
+                console.error(err);
+              },
+            });
+          },
+        },
+      ],
+    );
+  };
 
   // Loading state (initial load)
   if (isLoading) {
@@ -151,6 +178,8 @@ export const CategoriesTab = () => {
             categories={categoryTree}
             expandedIds={expandedCategories}
             onToggle={toggleCategory}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
           />
         )}
       </ScrollView>

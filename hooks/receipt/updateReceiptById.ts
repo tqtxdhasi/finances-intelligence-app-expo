@@ -1,6 +1,5 @@
 // services/updateReceiptById.ts
 import { Receipt, UpdateReceiptDTO } from "@/types/receipt";
-import { generateId } from "../category/createCategory";
 import { executeQuery } from "../executeQuery";
 import { getReceiptById } from "./getReceiptById";
 
@@ -23,7 +22,9 @@ type CreateItem = {
   discountAmount?: number;
   unitOfMeasure?: string | null;
 };
-
+export const generateId = (): string => {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+};
 export const updateReceiptById = async (
   id: string,
   data: UpdateReceiptDTO,

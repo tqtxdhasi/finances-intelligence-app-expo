@@ -1,13 +1,15 @@
 // components/data/categories/CategoryTree.tsx
-import { CategoryTreeNode } from "@/types/data";
+import { Category, CategoryTreeNode } from "@/types/data";
 import React from "react";
 import { View } from "react-native";
 import { CategoryListItem } from "./CategoryListItem";
 
 interface CategoryTreeProps {
-  categories: CategoryTreeNode[]; // Changed from Category[] to CategoryTreeNode[]
+  categories: CategoryTreeNode[];
   expandedIds: Set<string>;
   onToggle: (id: string) => void;
+  onEdit: (category: Category) => void;
+  onDelete: (category: Category) => void;
   level?: number;
 }
 
@@ -15,6 +17,8 @@ export const CategoryTree: React.FC<CategoryTreeProps> = ({
   categories,
   expandedIds,
   onToggle,
+  onEdit,
+  onDelete,
   level = 0,
 }) => {
   return (
@@ -30,12 +34,16 @@ export const CategoryTree: React.FC<CategoryTreeProps> = ({
               isExpanded={isExpanded}
               onToggle={onToggle}
               hasSubcategories={hasSubcategories}
+              onEdit={onEdit}
+              onDelete={onDelete}
             />
             {isExpanded && hasSubcategories && (
               <CategoryTree
-                categories={category.subcategories} // Now this is properly typed as CategoryTreeNode[]
+                categories={category.subcategories}
                 expandedIds={expandedIds}
                 onToggle={onToggle}
+                onEdit={onEdit}
+                onDelete={onDelete}
                 level={level + 1}
               />
             )}

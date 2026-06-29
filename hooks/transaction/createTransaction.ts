@@ -1,9 +1,10 @@
 import { CreateTransactionDTO, Transaction } from "@/types/transaction";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import { generateId } from "../category/createCategory";
 import { executeQuery } from "../executeQuery";
-
+export const generateId = (): string => {
+  return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+};
 // Helper to ensure a default "Uncategorized" category exists
 const getOrCreateDefaultCategory = async (): Promise<string> => {
   const defaultCategoryName = "Uncategorized";
