@@ -72,8 +72,7 @@ const TransactionItem: React.FC<TransactionItemProps> = ({
     }
   };
 
-  const displayName =
-    transaction.merchant || transaction.category_id || transaction.type;
+  const displayName = transaction.merchant || transaction.type;
 
   const isExpense = transaction.type === "expense";
   const isIncome = transaction.type === "income";

@@ -24,7 +24,6 @@ import TimelineHeader from "../../components/TimelineHeader";
 import { getAllTransactions } from "@/hooks/transaction/getAllTransactions";
 import { Transaction } from "@/types/transaction";
 
-// SectionList expects sections to have a 'data' array field
 interface TransactionSection {
   date: string;
   totalAmount: number;
@@ -53,18 +52,41 @@ export default function TransactionsScreen() {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
 
+      console.log(
+        `📥 Loading transactions page ${pageNum} (refresh: ${isRefresh})`,
+      );
+
       try {
         const response = await getAllTransactions({ page: pageNum, limit: 20 });
 
-        setTransactions((prev) =>
-          isRefresh
+        console.log("📦 Transactions response:", {
+          count: response.transactions.length,
+          total: response.total,
+          hasMore: response.hasMore,
+          page: response.page,
+          limit: response.limit,
+          firstTransaction: response.transactions[0]?.id || "none",
+          lastTransaction:
+            response.transactions[response.transactions.length - 1]?.id ||
+            "none",
+        });
+
+        // Log the first transaction in detail
+        if (response.transactions.length > 0) {
+          console.log("🔍 First transaction:", response.transactions[0]);
+        }
+
+        setTransactions((prev) => {
+          const updated = isRefresh
             ? response.transactions
-            : [...prev, ...response.transactions],
-        );
+            : [...prev, ...response.transactions];
+          console.log(`📊 Updated transactions list: ${updated.length} items`);
+          return updated;
+        });
         setHasMore(response.hasMore);
         setPage(pageNum);
       } catch (error) {
-        console.error("Failed to load transactions:", error);
+        console.error("❌ Failed to load transactions:", error);
         Alert.alert("Error", "Failed to load transactions");
       } finally {
         isFetching.current = false;
@@ -77,11 +99,16 @@ export default function TransactionsScreen() {
 
   // Initial load
   useEffect(() => {
+    console.log("🔄 Initial load of transactions");
     loadTransactions(1, true);
   }, [loadTransactions]);
 
   // --- UI Memoization mapped into SectionList Format ---
   const sections = useMemo(() => {
+    console.log(
+      `🧩 Building sections from ${transactions.length} transactions`,
+    );
+
     const groups: Record<string, TransactionSection> = {};
 
     transactions.forEach((txn) => {
@@ -93,10 +120,36 @@ export default function TransactionsScreen() {
       groups[date].totalAmount += txn.amount;
     });
 
-    return Object.values(groups).sort(
+    const sectionArray = Object.values(groups).sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
     );
+
+    console.log(
+      `📅 Generated ${sectionArray.length} sections:`,
+      sectionArray.map((s) => ({
+        date: s.date,
+        count: s.data.length,
+        total: s.totalAmount,
+      })),
+    );
+
+    return sectionArray;
   }, [transactions]);
+
+  // Log when sections change
+  useEffect(() => {
+    console.log(`🔄 Sections updated: ${sections.length} groups`);
+    if (sections.length > 0) {
+      console.log(
+        "📊 Sections sample:",
+        sections.slice(0, 2).map((s) => ({
+          date: s.date,
+          items: s.data.length,
+          total: s.totalAmount,
+        })),
+      );
+    }
+  }, [sections]);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -107,22 +160,35 @@ export default function TransactionsScreen() {
 
       <SectionList
         sections={sections}
-        keyExtractor={(item) => item.id} // Extracts id directly from Transaction
+        keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContainer}
         onEndReached={() => {
           if (!loading && hasMore) {
+            console.log(`📥 End reached, loading page ${page + 1}`);
             loadTransactions(page + 1, false);
           }
         }}
         onEndReachedThreshold={0.2}
         onRefresh={() => loadTransactions(1, true)}
         refreshing={refreshing}
-        renderSectionHeader={({ section: { date, totalAmount } }) => (
-          <TimelineHeader date={date} totalAmount={totalAmount} />
-        )}
-        renderItem={({ item }) => (
-          <TransactionItem transaction={item} viewMode="list" />
-        )}
+        renderSectionHeader={({ section: { date, totalAmount } }) => {
+          console.log(
+            `📌 Rendering header for ${date} with total ${totalAmount}`,
+          );
+          return <TimelineHeader date={date} totalAmount={totalAmount} />;
+        }}
+        renderItem={({ item, index, section }) => {
+          console.log(
+            `🪙 Rendering item ${index} in section ${section.date}:`,
+            {
+              id: item.id,
+              merchant: item.merchant,
+              amount: item.amount,
+              type: item.type,
+            },
+          );
+          return <TransactionItem transaction={item} viewMode="list" />;
+        }}
         ListFooterComponent={
           loading ? (
             <ActivityIndicator

@@ -1,4 +1,5 @@
 // app/transaction/[id].tsx
+import { ReceiptImage } from "@/components/receipt/ReceiptImage";
 import { useDeleteTransaction } from "@/hooks/transaction/deleteTransactionById";
 import { useTransactionById } from "@/hooks/transaction/getTransactionById";
 import { useTheme } from "@/utils/theme";
@@ -8,7 +9,6 @@ import React from "react";
 import {
   ActivityIndicator,
   Alert,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -101,14 +101,18 @@ export default function TransactionDetailScreen() {
     });
   };
 
+  // ✅ Divide amount by 100 (cents to dollars)
   const formatCurrency = (amount: number, currency: string) => {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
       currency: currency,
-    }).format(amount);
+    }).format(amount / 100);
   };
 
   const isExpense = transaction.type === "expense";
+
+  // receipt items (if available)
+  const receiptItems = transaction.receipt_items || [];
 
   return (
     <ScrollView
@@ -266,12 +270,33 @@ export default function TransactionDetailScreen() {
 
           {/* Receipt image thumbnail */}
           {transaction.receipt_image && (
-            <View style={styles.imageContainer}>
-              <Image
-                source={{ uri: transaction.receipt_image }}
-                style={styles.receiptImage}
-                resizeMode="cover"
-              />
+            <ReceiptImage uri={transaction.receipt_image} />
+          )}
+
+          {/* Receipt Items List */}
+          {receiptItems.length > 0 && (
+            <View style={styles.itemsContainer}>
+              <Text style={[styles.itemsTitle, { color: colors.text }]}>
+                Items
+              </Text>
+              {receiptItems.map((item: any, index: number) => (
+                <View key={index} style={styles.itemRow}>
+                  <Text style={[styles.itemName, { color: colors.text }]}>
+                    {item.raw_name}
+                  </Text>
+                  <View style={styles.itemDetails}>
+                    <Text
+                      style={[styles.itemMeta, { color: colors.textSecondary }]}
+                    >
+                      {item.quantity} ×{" "}
+                      {formatCurrency(item.unit_price, transaction.currency)}
+                    </Text>
+                    <Text style={[styles.itemTotal, { color: colors.text }]}>
+                      {formatCurrency(item.total_price, transaction.currency)}
+                    </Text>
+                  </View>
+                </View>
+              ))}
             </View>
           )}
 
@@ -311,7 +336,17 @@ export default function TransactionDetailScreen() {
               <Text
                 style={[styles.summaryLabel, { color: colors.textSecondary }]}
               >
-                Items
+                Total
+              </Text>
+              <Text style={[styles.summaryValue, { color: colors.accent }]}>
+                {formatCurrency(transaction.amount, transaction.currency)}
+              </Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text
+                style={[styles.summaryLabel, { color: colors.textSecondary }]}
+              >
+                Items Count
               </Text>
               <Text style={[styles.summaryValue, { color: colors.text }]}>
                 {transaction.receipt_items_count ?? 0}
@@ -412,7 +447,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 4,
   },
-  // Receipt card styles
   receiptCard: {
     marginHorizontal: 16,
     marginTop: 16,
@@ -430,15 +464,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "600",
   },
-  imageContainer: {
+  itemsContainer: {
     marginVertical: 8,
-    borderRadius: 8,
-    overflow: "hidden",
   },
-  receiptImage: {
-    width: "100%",
-    height: 180,
-    borderRadius: 8,
+  itemsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 8,
+  },
+  itemRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e0e0e0",
+  },
+  itemName: {
+    fontSize: 14,
+    fontWeight: "500",
+    flex: 1,
+  },
+  itemDetails: {
+    alignItems: "flex-end",
+    marginLeft: 8,
+  },
+  itemMeta: {
+    fontSize: 12,
+  },
+  itemTotal: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   receiptSummary: {
     marginVertical: 12,

@@ -330,12 +330,12 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: "center",
-    marginVertical: 16,
+    marginVertical: 8,
   },
   logo: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: "100%",
+    height: 400,
+    borderRadius: 8,
     backgroundColor: "#e1e1e1",
   },
 });

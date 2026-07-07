@@ -1,23 +1,37 @@
-// lib/db/transactions/getTransactionById.ts
+// hooks/transaction/getTransactionById.ts
 import { Transaction } from "@/types/transaction";
 import { useQuery } from "@tanstack/react-query";
 import { executeQuery } from "../executeQuery";
+
+export interface ReceiptItemDetail {
+  id: string;
+  raw_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  unit_of_measure?: string | null;
+  discount_amount?: number | null;
+  category_id?: string | null;
+  product_id?: string | null;
+}
 
 export interface TransactionDetail extends Transaction {
   merchant_name?: string | null;
   merchant_logo?: string | null;
   receipt_image?: string | null;
   category_name?: string | null;
-  // New receipt fields
   receipt_id?: string | null;
   receipt_subtotal?: number | null;
   receipt_tax?: number | null;
   receipt_items_count?: number | null;
+  // ✅ New: receipt items
+  receipt_items?: ReceiptItemDetail[];
 }
 
 export async function getTransactionById(
   id: string,
 ): Promise<TransactionDetail | null> {
+  // 1. Fetch transaction + receipt summary
   const sql = `
     SELECT 
       t.*,
@@ -40,6 +54,39 @@ export async function getTransactionById(
   if (!rows || rows.length === 0) return null;
 
   const row = rows[0];
+
+  // 2. Fetch receipt items (if receipt exists)
+  let receiptItems: ReceiptItemDetail[] = [];
+  if (row.receipt_id) {
+    const itemsSql = `
+      SELECT 
+        id,
+        raw_name,
+        quantity,
+        unit_price,
+        total_price,
+        unit_of_measure,
+        discount_amount,
+        category_id,
+        product_id
+      FROM receipt_items
+      WHERE receipt_id = ?
+      ORDER BY created_at ASC
+    `;
+    const items = await executeQuery(itemsSql, [row.receipt_id]);
+    receiptItems = items.map((item: any) => ({
+      id: item.id,
+      raw_name: item.raw_name,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      total_price: item.total_price,
+      unit_of_measure: item.unit_of_measure,
+      discount_amount: item.discount_amount,
+      category_id: item.category_id,
+      product_id: item.product_id,
+    }));
+  }
+
   return {
     id: row.id,
     user_id: row.user_id,
@@ -60,6 +107,7 @@ export async function getTransactionById(
     receipt_subtotal: row.receipt_subtotal,
     receipt_tax: row.receipt_tax,
     receipt_items_count: row.receipt_items_count,
+    receipt_items: receiptItems,
   };
 }
 
