@@ -1,7 +1,7 @@
 // d1Batch.js
-const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-const apiToken = process.env.CLOUDFLARE_D1_API_TOKEN;
-const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID;
+const accountId = process.env.EXPO_PUBLIC_CLOUDFLARE_ACCOUNT_ID;
+const apiToken = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_API_TOKEN;
+const databaseId = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_DATABASE_ID;
 
 export async function executeBatch(statements) {
   // statements: [{ sql: "...", params: [...] }]

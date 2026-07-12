@@ -3,6 +3,7 @@ import { useDeleteCategory } from "@/hooks/category/deleteCategoryById";
 import { useCategories } from "@/hooks/category/getAllCategories";
 import { Category, CategoryTreeNode } from "@/types/data";
 import { useTheme } from "@/utils/theme";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
@@ -16,10 +17,9 @@ import {
   View,
 } from "react-native";
 import { EmptyState } from "../EmptyState";
+import { LoadingSkeleton } from "../LoadingSkeleton";
 import { StatsBar } from "../StatsBar";
 import { CategoryTree } from "./CategoryTree";
-import { LoadingSkeleton } from "../LoadingSkeleton";
-import { Ionicons } from "@expo/vector-icons";
 
 export const CategoriesTab = () => {
   const { colors } = useTheme();
@@ -218,7 +218,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   scrollContent: {
-    paddingHorizontal: 16,
     paddingBottom: 20,
   },
 });

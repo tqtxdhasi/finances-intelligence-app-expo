@@ -406,7 +406,7 @@ export default function AddTransactionScreen() {
                       { color: colors.textSecondary },
                     ]}
                   >
-                    Auto‑calculated from receipt items
+                    Auto‑calculated from items
                   </Text>
                 )}
               </View>
@@ -548,7 +548,8 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: "500",
-    marginBottom: 6,
+    marginTop: 16,
+    marginBottom: 4,
   },
   input: {
     borderWidth: 1,

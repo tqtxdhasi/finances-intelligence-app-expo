@@ -29,7 +29,7 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
     <TouchableOpacity
       style={[
         styles.categoryItem,
-        { paddingLeft: 0 + level * 20, borderBottomColor: colors.border },
+        { paddingLeft: level * 26, borderBottomColor: colors.border },
       ]}
       onPress={() => hasSubcategories && onToggle(category.id)}
       activeOpacity={0.7}

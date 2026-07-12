@@ -1,8 +1,7 @@
 // executeQuery.ts
-
-const accountId = "66a2c7cafe7eacfcf75c5979bee610cb";
-const apiToken = "cfat_xh7VEhleMPxgugNanpPygz6iih5sBthNwS8WynId4587387b";
-const databaseId = "03a253d7-7c77-494e-8cec-12795bfb6cd3";
+const accountId = process.env.EXPO_PUBLIC_CLOUDFLARE_ACCOUNT_ID;
+const apiToken = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_API_TOKEN;
+const databaseId = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_DATABASE_ID;
 
 export const executeQuery = async (
   sql: string,

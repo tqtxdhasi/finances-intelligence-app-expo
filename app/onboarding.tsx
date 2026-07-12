@@ -208,10 +208,10 @@ export default function OnboardingScreen({ onComplete = () => {} }: Props) {
         <View style={styles.buttonContainer}>
           {step > 0 && (
             <TouchableOpacity
-              style={[styles.button, styles.secondaryButton]}
+              style={[styles.button, { backgroundColor: colors.surfaceLight }]}
               onPress={prevStep}
             >
-              <Text style={[styles.buttonText, { color: colors.accent }]}>
+              <Text style={[styles.buttonText, { color: colors.text }]}>
                 Back
               </Text>
             </TouchableOpacity>
@@ -248,11 +248,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     marginHorizontal: 8,
-  },
-  secondaryButton: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: "#ccc",
   },
   buttonText: { fontSize: 16, fontWeight: "600" },
   purposeContainer: {
