@@ -155,6 +155,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Consumption Over Time
               </Text>
               <BarChart
+                yAxisLabel=""
+                yAxisSuffix=""
                 data={{
                   labels:
                     product.history.slice(-7).map((h) => h.date.slice(5)) || [],

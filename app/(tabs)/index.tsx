@@ -28,6 +28,7 @@ interface TransactionSection {
   date: string;
   totalAmount: number;
   data: Transaction[];
+  currency: string;
 }
 
 export default function TransactionsScreen() {
@@ -114,7 +115,18 @@ export default function TransactionsScreen() {
     transactions.forEach((txn) => {
       const date = txn.date.split("T")[0];
       if (!groups[date]) {
-        groups[date] = { date, totalAmount: 0, data: [] };
+        groups[date] = {
+          date,
+          totalAmount: 0,
+          data: [],
+          currency: txn.currency, // set from first transaction
+        };
+      } else {
+        // Check if this transaction's currency differs from the section's
+        if (groups[date].currency && groups[date].currency !== txn.currency) {
+          // If mixed, set currency to undefined (or a special marker)
+          groups[date].currency = "?";
+        }
       }
       groups[date].data.push(txn);
       groups[date].totalAmount += txn.amount;
@@ -130,6 +142,7 @@ export default function TransactionsScreen() {
         date: s.date,
         count: s.data.length,
         total: s.totalAmount,
+        currency: s.currency || "mixed",
       })),
     );
 
@@ -171,11 +184,15 @@ export default function TransactionsScreen() {
         onEndReachedThreshold={0.2}
         onRefresh={() => loadTransactions(1, true)}
         refreshing={refreshing}
-        renderSectionHeader={({ section: { date, totalAmount } }) => {
-          console.log(
-            `📌 Rendering header for ${date} with total ${totalAmount}`,
+        renderSectionHeader={({ section }) => {
+          // section now has currency
+          return (
+            <TimelineHeader
+              date={section.date}
+              totalAmount={section.totalAmount}
+              currency={section.currency} // pass the actual currency
+            />
           );
-          return <TimelineHeader date={date} totalAmount={totalAmount} />;
         }}
         renderItem={({ item, index, section }) => {
           console.log(

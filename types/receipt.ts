@@ -1,3 +1,10 @@
+import type { ReviewLine } from "@/vendor/receiptlab";
+
+export interface FormReceiptItem extends ReviewLine {
+  id: string;
+  code?: string;
+}
+
 export interface Receipt {
   id: string;
   merchant_id: string;
@@ -16,7 +23,7 @@ export interface CreateReceiptDTO {
   userId: string; // who owns this receipt
   date: string; // ISO datetime (e.g., "2026-06-25T10:00:00Z")
   totalAmount: number; // total paid (will be stored in transaction.amount)
-  currency: string; // e.g., "USD", "PLN"
+  currency: string;
   paymentType?: string; // e.g., "cash", "card"
 
   // ---- Required for receipt ----
@@ -91,7 +98,7 @@ export interface QueryParams {
   // Amount filters
   minTotal?: number;
   maxTotal?: number;
-  currency?: string; // e.g., "USD", "PLN"
+  currency?: string;
   // Additional filters (optional)
   merchantId?: string;
   locationId?: string;
@@ -122,4 +129,21 @@ export interface ReceiptFile {
   uri: string;
   type: string;
   name: string;
+}
+
+export interface ReceiptInput {
+  merchantId: string;
+  locationId?: string;
+  subtotalAmount?: number;
+  taxAmount?: number;
+  itemsCount?: number;
+  imagePath?: string;
+  items: {
+    rawName: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+    discountAmount?: number;
+    unitOfMeasure?: string;
+  }[];
 }

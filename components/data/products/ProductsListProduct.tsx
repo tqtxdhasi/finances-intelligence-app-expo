@@ -14,7 +14,12 @@ import {
 } from "react-native";
 
 interface ProductsListProductProps {
-  product: Product;
+  product: Pick<Product, "id" | "name"> & {
+    normalizedName: string;
+    occurrenceCount: number;
+    totalSpent: number;
+    category: string | null;
+  };
 }
 
 export const ProductsListProduct: React.FC<ProductsListProductProps> = ({

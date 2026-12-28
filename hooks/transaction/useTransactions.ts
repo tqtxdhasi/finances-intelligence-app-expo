@@ -4,12 +4,15 @@ import { Alert } from "react-native";
 
 import {
   CreateTransactionDTO,
-  QueryParams,
   Transaction,
   UpdateTransactionDTO,
 } from "@/types/transaction";
 import { deleteTransactionById } from "./deleteTransactionById";
-import { getAllTransactions } from "./getAllTransactions";
+import { createTransactionService } from "./createTransaction";
+import {
+  getAllTransactions,
+  type TransactionQueryParams as QueryParams,
+} from "./getAllTransactions";
 import { updateTransactionById } from "./updateTransactionById";
 
 // --- Types ---
@@ -176,7 +179,7 @@ export const useTransactionsD1 = (initialParams: QueryParams = {}) => {
     async (data: CreateTransactionDTO) => {
       dispatch({ type: "SET_LOADING", payload: true });
       try {
-        const newTransaction = await createTransaction(data);
+        const newTransaction = await createTransactionService(data);
         await refresh();
         Alert.alert("Success", "Transaction created successfully");
         return newTransaction;

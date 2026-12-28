@@ -4,7 +4,7 @@ export interface User {
   id: string;
   email: string;
   name?: string | null;
-  default_currency: string; // e.g. 'USD'
+  default_currency: string;
   default_country: string;
   created_at: string;
   updated_at: string;

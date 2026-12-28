@@ -1,2 +1,13 @@
+# pnpm-workspace.yaml
 allowBuilds:
   unrs-resolver: true
+
+overrides:
+  "expo": "~58.1.5"
+  "@expo/vector-icons": "^15.1.1"
+  "expo-constants": "~58.0.16"
+  "expo-font": "~58.0.12"
+  "expo-asset": "~58.0.21"
+  "expo-file-system": "~58.0.18"
+  "expo-keep-awake": "~58.0.4"
+  "expo-modules-core": "~58.2.4"

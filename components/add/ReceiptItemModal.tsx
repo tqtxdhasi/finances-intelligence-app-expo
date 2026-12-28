@@ -1,5 +1,5 @@
 // components/add/ItemModal.tsx
-import { ReceiptItem } from "@/types/receipt";
+import type { FormReceiptItem } from "@/types/receipt";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
@@ -14,10 +14,10 @@ import {
 
 interface Props {
   visible: boolean;
-  item: ReceiptItem | null;
+  item: FormReceiptItem | null;
   onSave: () => void;
   onClose: () => void;
-  onChange: (item: ReceiptItem) => void;
+  onChange: (item: FormReceiptItem) => void;
 }
 
 const UNITS = ["pcs", "kg", "g", "l", "ml", "pack", "box", "dozen", "bottle"];

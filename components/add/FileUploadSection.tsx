@@ -1,7 +1,14 @@
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
-import { Image, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  Image,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { ReceiptFile } from "../../types/receipt";
 import CameraButton from "./CameraButton";
 import GalleryButton from "./GalleryButton";
@@ -11,6 +18,7 @@ interface Props {
   onFileSelected: (file: ReceiptFile) => void;
   onRemoveFile: () => void;
   onPreviewPress: () => void;
+  isUploading?: boolean; // new
 }
 
 export default function FileUploadSection({
@@ -18,6 +26,7 @@ export default function FileUploadSection({
   onFileSelected,
   onRemoveFile,
   onPreviewPress,
+  isUploading = false,
 }: Props) {
   const { colors, styles: themeStyles } = useTheme();
 
@@ -41,18 +50,25 @@ export default function FileUploadSection({
         <TouchableOpacity
           style={[styles.filePreview, { backgroundColor: colors.surfaceLight }]}
           onPress={onPreviewPress}
+          disabled={isUploading}
         >
           <Image source={{ uri: file.uri }} style={styles.imagePreview} />
           <TouchableOpacity onPress={onRemoveFile} style={styles.removeFile}>
             <Ionicons name="close-circle" size={24} color={colors.error} />
           </TouchableOpacity>
+          {isUploading && (
+            <View style={styles.uploadOverlay}>
+              <ActivityIndicator size="large" color="#fff" />
+              <Text style={styles.uploadOverlayText}>Uploading…</Text>
+            </View>
+          )}
         </TouchableOpacity>
       )}
     </View>
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
   section: {
     borderRadius: 12,
     padding: 16,
@@ -85,4 +101,20 @@ const styles = {
     top: 8,
     right: 8,
   },
-};
+  uploadOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 8,
+  },
+  uploadOverlayText: {
+    color: "#fff",
+    marginTop: 8,
+    fontWeight: "500",
+  },
+});

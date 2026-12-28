@@ -55,7 +55,7 @@ export const useReceiptDetail = (id: string) => {
           merchant: receiptData.merchant_name || "",
           date: dateStr,
           time: timeStr,
-          currency: receiptData.currency || "USD",
+          currency: receiptData.currency,
           items: (receiptData.items || []).map((item: ReceiptItem) => ({
             id: item.id,
             name: item.raw_name || "",
@@ -158,7 +158,7 @@ export const useReceiptDetail = (id: string) => {
         merchant: receipt.merchant_name || "",
         date: dateParts[0],
         time: dateParts[1]?.slice(0, 8) || "",
-        currency: receipt.currency || "USD",
+        currency: receipt.currency,
         items: (receipt.items || []).map((item: ReceiptItem) => ({
           id: item.id,
           name: item.raw_name || "",

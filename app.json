@@ -44,7 +44,9 @@
           "cameraPermission": "Allow Receipt App to access your camera to take photos of receipts."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

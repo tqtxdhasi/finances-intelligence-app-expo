@@ -106,7 +106,7 @@ export default function TransactionDetailScreen() {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
       currency: currency,
-    }).format(amount / 100);
+    }).format(amount);
   };
 
   const isExpense = transaction.type === "expense";

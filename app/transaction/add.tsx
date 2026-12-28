@@ -2,18 +2,41 @@
 import CategoryField from "@/components/add/CategoryField";
 import CurrencyField from "@/components/add/CurrencyField";
 import DateField from "@/components/add/DateField";
+import FilePreviewModal from "@/components/add/FilePreviewModal";
 import FileUploadSection from "@/components/add/FileUploadSection";
 import MerchantField from "@/components/add/MerchantField";
 import PaymentTypeField from "@/components/add/PaymentTypeField";
 import ReceiptItemsSection from "@/components/add/ReceiptItemsSection";
+import ReceiptReviewSummary from "@/components/add/ReceiptReviewSummary";
+import ReceiptTextPreview, {
+  type ReceiptFill,
+} from "@/components/add/ReceiptTextPreview";
 import TimeField from "@/components/add/TimeField";
-import { useCreateReceipt } from "@/hooks/receipt/createReceipt";
-import { useCreateTransaction } from "@/hooks/transaction/createTransaction";
+import { generateId } from "@/hooks/category/createCategory";
+import { executeQuery } from "@/hooks/executeQuery";
+import {
+  prepareReceiptAttachment,
+  receiptLines,
+} from "@/hooks/receipt/attachReceipt";
+import { createTransactionService } from "@/hooks/transaction/createTransaction";
 import { useSettingsStore } from "@/stores/settingsStore";
+import type {
+  FormReceiptItem,
+  ReceiptFile,
+  ReceiptInput,
+} from "@/types/receipt";
+import { confirmReview, currentConnection } from "@/utils/receiptLab";
 import { useTheme } from "@/utils/theme";
+import { useFileUpload } from "@/utils/useFileUpload";
+import {
+  lineGrosze,
+  readyLine,
+  Receipt,
+  reviewProblem,
+} from "@/vendor/receiptlab";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -28,24 +51,193 @@ import {
   View,
 } from "react-native";
 import { useUser } from "../../hooks/useUser";
-import { CreateReceiptDTO, ReceiptFile } from "../../types/receipt";
+const validateMerchantAndLocation = async (
+  merchantId: string,
+  locationId?: string,
+) => {
+  // Check merchant
+  const merchantCheck = await executeQuery(
+    "SELECT id FROM merchants WHERE id = ?",
+    [merchantId],
+  );
+  const merchantExists =
+    Array.isArray(merchantCheck) && merchantCheck.length > 0;
+  if (!merchantExists) {
+    const now = new Date().toISOString();
+    await executeQuery(
+      `INSERT INTO merchants (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+      [merchantId, "Unknown Merchant", now, now],
+    );
+  }
+  if (locationId) {
+    const locCheck = await executeQuery(
+      "SELECT id FROM locations WHERE id = ?",
+      [locationId],
+    );
+    const locExists = Array.isArray(locCheck) && locCheck.length > 0;
+    if (!locExists) {
+      const now = new Date().toISOString();
+      await executeQuery(
+        `INSERT INTO locations (id, merchant_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`,
+        [locationId, merchantId, "Unknown Location", now, now],
+      );
+    }
+  }
+};
+const getOrCreateDefaultCategory = async (): Promise<string> => {
+  const defaultCategoryName = "Uncategorized";
+  const findQuery = "SELECT id FROM categories WHERE name = ? LIMIT 1";
+  const result = await executeQuery(findQuery, [defaultCategoryName]);
 
-// Reuse the FormReceiptItem interface from AddScreen
-export interface FormReceiptItem {
-  id: string;
-  name: string;
-  quantity: string;
-  unit: string;
-  price: string;
-  code?: string;
-}
+  if (result && Array.isArray(result) && result.length > 0) {
+    return result[0].id;
+  }
+
+  const categoryId = generateId();
+  const now = new Date().toISOString();
+  const insertQuery = `
+    INSERT INTO categories (id, name, level, created_at)
+    VALUES (?, ?, ?, ?)
+  `;
+  await executeQuery(insertQuery, [categoryId, defaultCategoryName, 0, now]);
+  return categoryId;
+};
+
+export const createReceiptForTransaction = async (
+  transactionId: string,
+  data: ReceiptInput,
+): Promise<Receipt> => {
+  const receiptId = generateId();
+  const now = new Date().toISOString();
+
+  await validateMerchantAndLocation(data.merchantId, data.locationId);
+
+  // Insert receipt
+  const receiptQuery = `
+    INSERT INTO receipts (
+      id, transaction_id, merchant_id, location_id,
+      subtotal_amount, tax_amount, items_count, image_path,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+  await executeQuery(receiptQuery, [
+    receiptId,
+    transactionId,
+    data.merchantId,
+    data.locationId || null,
+    data.subtotalAmount ?? null,
+    data.taxAmount ?? 0,
+    data.itemsCount ?? data.items.length,
+    data.imagePath || null,
+    now,
+    now,
+  ]);
+
+  // Insert items (same as before)
+  if (data.items.length > 0) {
+    const itemValues: any[] = [];
+    const placeholders: string[] = [];
+    const defaultCategoryId = await getOrCreateDefaultCategory();
+
+    for (const item of data.items) {
+      const itemId = generateId();
+      itemValues.push(
+        itemId,
+        receiptId,
+        null, // product_id
+        defaultCategoryId,
+        item.rawName,
+        item.quantity,
+        item.unitPrice,
+        item.totalPrice,
+        item.unitOfMeasure || null,
+        null, // normalized_quantity
+        null, // normalized_unit
+        item.discountAmount ?? 0,
+      );
+      placeholders.push("(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    }
+
+    const itemsQuery = `
+      INSERT INTO receipt_items 
+      (id, receipt_id, product_id, category_id, raw_name, quantity,
+       unit_price, total_price, unit_of_measure, normalized_quantity,
+       normalized_unit, discount_amount)
+      VALUES ${placeholders.join(", ")}
+    `;
+    await executeQuery(itemsQuery, itemValues);
+  }
+
+  // Retrieve and return the full receipt (with transaction data)
+  const getReceiptQuery = `
+    SELECT 
+      r.id,
+      r.transaction_id,
+      r.merchant_id,
+      r.location_id,
+      r.subtotal_amount,
+      r.tax_amount,
+      r.items_count,
+      r.image_path,
+      r.created_at,
+      r.updated_at,
+      t.user_id,
+      t.date,
+      t.amount AS total_amount,
+      t.currency,
+      t.payment_type
+    FROM receipts r
+    INNER JOIN transactions t ON r.transaction_id = t.id
+    WHERE r.id = ?
+  `;
+  const result = await executeQuery(getReceiptQuery, [receiptId]);
+  if (!result || !Array.isArray(result) || result.length === 0) {
+    throw new Error("Failed to retrieve created receipt");
+  }
+  return result[0] as Receipt;
+};
+export const useCreateReceiptForTransaction = () => {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const createReceipt = useCallback(
+    async (transactionId: string, data: ReceiptInput) => {
+      setLoading(true);
+      setError(null);
+      try {
+        if (!transactionId) throw new Error("Transaction ID is required");
+        if (!data.merchantId) throw new Error("Merchant ID is required");
+        if (!data.items || data.items.length === 0)
+          throw new Error("At least one item is required");
+
+        const receipt = await createReceiptForTransaction(transactionId, data);
+        Alert.alert("Success", "Receipt attached successfully!");
+        return receipt;
+      } catch (err: any) {
+        console.error("Failed to attach receipt:", err);
+        const errorMessage = err.message || "Failed to attach receipt";
+        setError(errorMessage);
+        Alert.alert("Error", errorMessage);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  return { createReceipt, loading, error };
+};
 
 export default function AddTransactionScreen() {
   const router = useRouter();
   const { colors, styles: themeStyles } = useTheme();
   const { userId, loading: userLoading } = useUser();
-  const { createTransaction } = useCreateTransaction();
-  const { createReceipt } = useCreateReceipt();
+  const params = useLocalSearchParams<{ attachReceipt?: string }>();
+  const locked = React.useRef(false);
+  const [review, setReview] = useState<ReceiptFill>();
+  const [locationId, setLocationId] = useState<string>();
+  const [previewVisible, setPreviewVisible] = useState(false);
   const { currency: userCurrency } = useSettingsStore();
 
   // Transaction form state
@@ -56,18 +248,24 @@ export default function AddTransactionScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [categoryName, setCategoryName] = useState<string>("");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState(userCurrency || "USD");
+  const [chosenCurrency, setCurrency] = useState<string>();
+  const currency = chosenCurrency || userCurrency || "USD";
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [time, setTime] = useState("");
   const [paymentType, setPaymentType] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const { uploadFile, isUploading } = useFileUpload();
+  const isSaving = saving || isUploading;
 
   // Receipt attachment state (only for expenses)
-  const [attachReceipt, setAttachReceipt] = useState(false);
+  const [attachReceipt, setAttachReceipt] = useState(
+    params.attachReceipt === "1",
+  );
+  const withReceipt = type === "expense" && attachReceipt;
   const [receiptItems, setReceiptItems] = useState<FormReceiptItem[]>([
     {
-      id: Date.now().toString(),
+      id: "receipt-first",
       name: "",
       quantity: "1",
       unit: "pcs",
@@ -76,16 +274,12 @@ export default function AddTransactionScreen() {
   ]);
   const [receiptFile, setReceiptFile] = useState<ReceiptFile | null>(null);
 
-  React.useEffect(() => {
-    setCurrency(userCurrency || "USD");
-  }, [userCurrency]);
-
-  // Reset receipt items when toggling off
-  React.useEffect(() => {
-    if (!attachReceipt) {
+  const toggleAttachment = (enabled: boolean) => {
+    setAttachReceipt(enabled);
+    if (!enabled) {
       setReceiptItems([
         {
-          id: Date.now().toString(),
+          id: "receipt-first",
           name: "",
           quantity: "1",
           unit: "pcs",
@@ -93,8 +287,13 @@ export default function AddTransactionScreen() {
         },
       ]);
       setReceiptFile(null);
+      setPreviewVisible(false);
+      if (review) {
+        setReview(undefined);
+        setCurrency(undefined);
+      }
     }
-  }, [attachReceipt]);
+  };
 
   const handleMerchantSelect = (merchant: {
     id: string;
@@ -105,6 +304,7 @@ export default function AddTransactionScreen() {
     setMerchantName(merchant.name);
     setMerchantAddress(merchant.address);
     setMerchantId(merchant.id);
+    setLocationId(merchant.locationId);
   };
 
   const handleCategorySelect = (id: string, name: string) => {
@@ -112,9 +312,32 @@ export default function AddTransactionScreen() {
     setCategoryName(name);
   };
 
-  // Receipt items management (copied from AddScreen)
+  const applyReceipt = (fill: ReceiptFill) => {
+    setReview(fill);
+    setReceiptItems(
+      fill.items.map((item, index) => ({
+        ...item,
+        discount: item.discount ?? "",
+        id: "receiptlab-" + index,
+      })),
+    );
+    setCurrency("PLN");
+    setDate(fill.date);
+    setTime(fill.time);
+    if (
+      !merchantId ||
+      (fill.vendor &&
+        merchantName.trim().toLowerCase() !== fill.vendor.trim().toLowerCase())
+    ) {
+      setMerchantName(fill.vendor);
+      setMerchantAddress("");
+      setMerchantId(null);
+      setLocationId(undefined);
+    }
+  };
   const addNewReceiptItem = () => {
     const newItem: FormReceiptItem = {
+      ...(review ? { discount: "" } : {}),
       id: Date.now().toString(),
       name: "",
       quantity: "1",
@@ -140,111 +363,137 @@ export default function AddTransactionScreen() {
     );
   };
 
-  // Calculate total from receipt items
-  const calculateReceiptTotal = () => {
-    const sum = receiptItems.reduce((acc, item) => {
-      const price = parseFloat(item.price) || 0;
-      const quantity = parseFloat(item.quantity) || 0;
-      return acc + price * quantity;
-    }, 0);
-    return sum;
-  };
-
-  // Auto‑update transaction amount when receipt items change
-  React.useEffect(() => {
-    if (attachReceipt) {
-      const total = calculateReceiptTotal();
-      setAmount(total > 0 ? total.toFixed(2) : "");
-    }
-  }, [receiptItems, attachReceipt]);
+  const receiptTotal = (
+    receiptItems.reduce((sum, item) => sum + (lineGrosze(item) ?? 0), 0) / 100
+  ).toFixed(2);
+  const problem = review
+    ? reviewProblem(receiptItems, review.total, review.adjustments)
+    : "";
 
   const validateAndSave = async () => {
-    // Validate common fields
-    if (!userId) {
-      Alert.alert("Error", "User not authenticated.");
-      return;
+    if (locked.current) return;
+    const fail = (message: string) => Alert.alert("Check transaction", message);
+    if (!userId) return fail("User not authenticated.");
+    if (!date) return fail("Select the purchase date.");
+    if (withReceipt) {
+      if (!merchantId) return fail("Select a merchant for the receipt.");
+      if (review && currency !== "PLN")
+        return fail("Imported receipts must use PLN.");
+      if (problem) return fail(problem);
+      if (!receiptItems.length || !receiptItems.every(readyLine))
+        return fail("Check each item's name, quantity, unit and price.");
     }
-    if (!merchantId) {
-      Alert.alert("Error", "Please select a merchant.");
-      return;
-    }
-    if (!amount || parseFloat(amount) <= 0) {
-      Alert.alert("Error", "Please enter a valid amount.");
-      return;
-    }
-
-    // If receipt attached, validate receipt items
-    if (attachReceipt) {
-      const hasValidItem = receiptItems.some(
-        (item) => item.name.trim() && parseFloat(item.price) > 0,
-      );
-      if (!hasValidItem) {
-        Alert.alert("Error", "Please add at least one valid receipt item.");
-        return;
-      }
-    }
-
+    const value = withReceipt
+      ? Number(receiptTotal)
+      : Number(amount.replace(",", "."));
+    if (!Number.isFinite(value) || value <= 0)
+      return fail("Please enter a valid amount.");
+    locked.current = true;
     setSaving(true);
-    try {
-      const dateTimeStr = time
-        ? `${date}T${time}:00.000Z`
-        : `${date}T00:00:00.000Z`;
-
-      let receiptId: string | undefined;
-
-      // Create receipt first if attached
-      if (attachReceipt) {
-        const subtotal = calculateReceiptTotal();
-        const mappedItems = receiptItems.map((item) => ({
-          rawName: item.name,
-          quantity: parseFloat(item.quantity) || 0,
-          unitPrice: parseFloat(item.price) || 0,
-          totalPrice:
-            (parseFloat(item.price) || 0) * (parseFloat(item.quantity) || 0),
-          discountAmount: 0,
-          unitOfMeasure: item.unit,
-        }));
-
-        const receiptData: CreateReceiptDTO = {
-          userId,
-          merchantId: merchantId!,
-          locationId: undefined, // no location field in transaction
-          date: dateTimeStr,
-          subtotalAmount: subtotal,
-          taxAmount: 0,
-          totalAmount: subtotal,
-          currency: currency,
-          paymentType: paymentType || undefined,
-          items: mappedItems,
-          imagePath: receiptFile?.uri,
-        };
-
-        const newReceipt = await createReceipt(receiptData);
-        receiptId = newReceipt.id; // assuming the hook returns the created receipt
+    const leave = () => router.back();
+    const ticket = withReceipt ? review?.ticket : undefined;
+    let uploadFailed = false;
+    const done = (message: string) =>
+      Alert.alert(
+        "Saved",
+        message + (uploadFailed ? " The image could not be uploaded." : ""),
+        [{ text: "OK", onPress: leave }],
+        { cancelable: false },
+      );
+    const sendReview = async () => {
+      if (!ticket)
+        return done(
+          withReceipt ? "Transaction and receipt saved." : "Transaction saved.",
+        );
+      if (currentConnection() !== ticket.connection)
+        return done(
+          "Transaction and receipt saved. ReceiptLab disconnected before learning.",
+        );
+      try {
+        await confirmReview(ticket, merchantName, receiptTotal, receiptItems);
+        done("Transaction, receipt and review saved.");
+      } catch {
+        Alert.alert(
+          "Transaction and receipt saved",
+          "ReceiptLab did not acknowledge the review. Retry sends only the review.",
+          [
+            { text: "Close", onPress: leave },
+            {
+              text: "Retry review",
+              onPress: () => {
+                void sendReview();
+              },
+            },
+          ],
+          { cancelable: false },
+        );
       }
-
-      // Create transaction
-      const transactionData = {
+    };
+    try {
+      let attach:
+        | Awaited<ReturnType<typeof prepareReceiptAttachment>>
+        | undefined;
+      if (withReceipt && merchantId) {
+        let imagePath: string | undefined;
+        if (receiptFile) {
+          try {
+            imagePath =
+              (await uploadFile(receiptFile, "receipts")) ?? undefined;
+          } catch {
+            uploadFailed = true;
+          }
+        }
+        attach = await prepareReceiptAttachment({
+          merchantId,
+          locationId,
+          subtotalAmount: value,
+          taxAmount: 0,
+          imagePath,
+          items: receiptLines(receiptItems),
+        });
+      }
+      const transaction = await createTransactionService({
         userId,
         type,
-        date: dateTimeStr,
-        amount: parseFloat(amount),
+        date: date + "T" + (time || "00:00") + ":00.000Z",
+        amount: value,
         currency,
         paymentType: paymentType || undefined,
         categoryId: categoryId || undefined,
         notes: notes || undefined,
-        merchantId: merchantId || undefined,
-        receiptId, // link receipt if created
+      });
+      const finish = async () => {
+        if (attach) {
+          try {
+            await attach(transaction.id);
+          } catch {
+            Alert.alert(
+              "Transaction saved",
+              "Receipt attachment is incomplete. Retry attaches to the saved transaction without creating another one.",
+              [
+                { text: "Close", onPress: leave },
+                {
+                  text: "Retry attachment",
+                  onPress: () => {
+                    void finish();
+                  },
+                },
+              ],
+              { cancelable: false },
+            );
+            return;
+          }
+        }
+        await sendReview();
       };
-
-      await createTransaction(transactionData);
-      Alert.alert("Success", "Transaction added successfully!", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to save transaction.");
-    } finally {
+      await finish();
+    } catch (error) {
+      locked.current = false;
       setSaving(false);
+      Alert.alert(
+        "Save failed",
+        error instanceof Error ? error.message : "Failed to save transaction.",
+      );
     }
   };
 
@@ -262,6 +511,7 @@ export default function AddTransactionScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
+        pointerEvents={isSaving ? "none" : "auto"}
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
@@ -292,7 +542,10 @@ export default function AddTransactionScreen() {
                   ? { backgroundColor: colors.accent }
                   : { backgroundColor: colors.surfaceLight },
               ]}
-              onPress={() => setType(t as typeof type)}
+              onPress={() => {
+                if (t === "income" && attachReceipt) toggleAttachment(false);
+                setType(t as typeof type);
+              }}
             >
               <Text
                 style={[
@@ -314,7 +567,7 @@ export default function AddTransactionScreen() {
             </Text>
             <Switch
               value={attachReceipt}
-              onValueChange={setAttachReceipt}
+              onValueChange={toggleAttachment}
               trackColor={{ false: colors.surfaceLight, true: colors.accent }}
               thumbColor={attachReceipt ? "#fff" : "#f4f3f4"}
             />
@@ -322,14 +575,33 @@ export default function AddTransactionScreen() {
         )}
 
         {/* Receipt Section (visible only when attachReceipt is true) */}
-        {attachReceipt && type === "expense" && (
+        {withReceipt && (
           <View>
+            <ReceiptTextPreview
+              disabled={isSaving}
+              file={receiptFile}
+              onApply={applyReceipt}
+            />
             <FileUploadSection
               file={receiptFile}
+              isUploading={isUploading}
               onFileSelected={setReceiptFile}
               onRemoveFile={() => setReceiptFile(null)}
-              onPreviewPress={() => {}}
+              onPreviewPress={() => setPreviewVisible(true)}
             />
+            <FilePreviewModal
+              visible={previewVisible}
+              file={receiptFile}
+              onClose={() => setPreviewVisible(false)}
+            />
+            {review && (
+              <ReceiptReviewSummary
+                review={review}
+                setReview={setReview}
+                date={date}
+                problem={problem}
+              />
+            )}
             <ReceiptItemsSection
               receiptItems={receiptItems}
               onAddReceiptItem={addNewReceiptItem}
@@ -347,7 +619,7 @@ export default function AddTransactionScreen() {
                 Receipt Total:
               </Text>
               <Text style={[styles.receiptTotalValue, { color: colors.text }]}>
-                {currency} {calculateReceiptTotal().toFixed(2)}
+                {currency} {receiptTotal}
               </Text>
             </View>
           </View>
@@ -387,7 +659,7 @@ export default function AddTransactionScreen() {
                     {
                       borderColor: colors.border,
                       color: colors.text,
-                      backgroundColor: attachReceipt
+                      backgroundColor: withReceipt
                         ? colors.surfaceLight
                         : "transparent",
                     },
@@ -395,11 +667,11 @@ export default function AddTransactionScreen() {
                   placeholder="0.00"
                   placeholderTextColor={colors.textSecondary}
                   keyboardType="decimal-pad"
-                  value={amount}
+                  value={withReceipt ? receiptTotal : amount}
                   onChangeText={setAmount}
-                  editable={!attachReceipt} // disable manual entry when receipt is attached
+                  editable={!withReceipt}
                 />
-                {attachReceipt && (
+                {withReceipt && (
                   <Text
                     style={[
                       styles.autoCalcHint,
@@ -449,12 +721,12 @@ export default function AddTransactionScreen() {
           style={[
             styles.saveButton,
             { backgroundColor: colors.accent },
-            saving && styles.saveButtonDisabled,
+            isSaving && styles.saveButtonDisabled,
           ]}
           onPress={validateAndSave}
-          disabled={saving}
+          disabled={isSaving}
         >
-          {saving ? (
+          {isSaving ? (
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Text style={[styles.saveButtonText, { color: "#fff" }]}>

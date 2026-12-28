@@ -1,6 +1,6 @@
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
-import countries from "i18n-iso-countries";
+import countries from "i18n-iso-countries/index";
 import enLocale from "i18n-iso-countries/langs/en.json";
 import React, { useMemo, useState } from "react";
 import {

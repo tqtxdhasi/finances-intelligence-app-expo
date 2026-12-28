@@ -3,6 +3,7 @@ import { CreateReceiptDTO, Receipt } from "@/types/receipt";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { executeQuery } from "../executeQuery";
+import { uploadReceipt } from "./uploadReceipt";
 export const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
@@ -247,38 +248,62 @@ export const useCreateReceipt = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createReceiptHook = useCallback(async (data: CreateReceiptDTO) => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Validate required fields
-      if (!data.userId) {
-        throw new Error("User ID is required");
-      }
-      if (!data.merchantId) {
-        throw new Error("Merchant ID is required");
-      }
-      if (!data.date) {
-        throw new Error("Date is required");
-      }
-      if (!data.items || data.items.length === 0) {
-        throw new Error("At least one item is required");
-      }
+  const createReceiptHook = useCallback(
+    async (data: CreateReceiptDTO, options?: { quietSuccess?: boolean }) => {
+      setLoading(true);
+      setError(null);
+      try {
+        // Validate required fields
+        if (!data.userId) {
+          throw new Error("User ID is required");
+        }
+        if (!data.merchantId) {
+          throw new Error("Merchant ID is required");
+        }
+        if (!data.date) {
+          throw new Error("Date is required");
+        }
+        if (!data.items || data.items.length === 0) {
+          throw new Error("At least one item is required");
+        }
 
-      // Create the receipt
-      const receipt = await createReceipt(data); // use service
-      Alert.alert("Success", "Receipt created successfully!");
-      return receipt;
-    } catch (err: any) {
-      console.error("Failed to create receipt:", err);
-      const errorMessage = err.message || "Failed to create receipt";
-      setError(errorMessage);
-      Alert.alert("Error", errorMessage);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        let imagePath = data.imagePath;
+        if (
+          imagePath &&
+          (imagePath.startsWith("file://") ||
+            imagePath.startsWith("content://"))
+        ) {
+          try {
+            const uploadedKey = await uploadReceipt(imagePath);
+            imagePath = uploadedKey; // replace with R2 key
+          } catch (uploadError) {
+            console.warn(
+              "Image upload failed, proceeding without image:",
+              uploadError,
+            );
+            // Optionally, you can set imagePath = null or keep original? We'll keep null to avoid storing local URI.
+            imagePath = undefined;
+          }
+        }
+
+        // Override data.imagePath with the uploaded key (or null)
+        const receiptData = { ...data, imagePath };
+        const receipt = await createReceipt(receiptData);
+        if (!options?.quietSuccess)
+          Alert.alert("Success", "Receipt created successfully!");
+        return receipt;
+      } catch (err: any) {
+        console.error("Failed to create receipt:", err);
+        const errorMessage = err.message || "Failed to create receipt";
+        setError(errorMessage);
+        Alert.alert("Error", errorMessage);
+        throw err;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   return { createReceipt: createReceiptHook, loading, error };
 };

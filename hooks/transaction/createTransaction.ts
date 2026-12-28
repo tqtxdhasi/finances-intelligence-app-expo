@@ -6,7 +6,7 @@ export const generateId = (): string => {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 };
 // Helper to ensure a default "Uncategorized" category exists
-const getOrCreateDefaultCategory = async (): Promise<string> => {
+export const getOrCreateDefaultCategory = async (): Promise<string> => {
   const defaultCategoryName = "Uncategorized";
   const findQuery = "SELECT id FROM categories WHERE name = ? LIMIT 1";
   const result = await executeQuery(findQuery, [defaultCategoryName]);
@@ -77,7 +77,7 @@ const validateForeignKeys = async (data: CreateTransactionDTO) => {
 };
 
 // Main service function
-const createTransactionService = async (
+export const createTransactionService = async (
   data: CreateTransactionDTO,
 ): Promise<Transaction> => {
   const transactionId = generateId();

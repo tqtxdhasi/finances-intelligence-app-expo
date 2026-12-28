@@ -11,7 +11,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Location } from "../types";
+
+interface Location {
+  id: string;
+  address: string;
+}
 
 interface LocationManagerModalProps {
   visible: boolean;

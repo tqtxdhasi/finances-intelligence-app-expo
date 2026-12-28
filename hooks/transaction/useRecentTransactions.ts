@@ -1,11 +1,14 @@
-// hooks/useRecentReceipts.ts
+// hooks/useRecentTransactions.ts
 import { useCallback, useEffect, useState } from "react";
 import { Alert } from "react-native";
-import { Receipt } from "../../types/receipt";
+import type { Transaction } from "../../types/transaction";
+
 import { getAllTransactions } from "./getAllTransactions";
 
-export const useRecentReceipts = (limit: number = 5) => {
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
+export { useRecentReceipts } from "../receipt/useRecentReceipts";
+
+export const useRecentTransactions = (limit: number = 5) => {
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -25,17 +28,17 @@ export const useRecentReceipts = (limit: number = 5) => {
         });
 
         if (isRefresh) {
-          setReceipts(response.receipts);
+          setTransactions(response.transactions);
           setPage(1);
         } else {
-          setReceipts((prev) => [...prev, ...response.receipts]);
+          setTransactions((prev) => [...prev, ...response.transactions]);
           setPage(pageNum);
         }
 
         setHasMore(response.hasMore);
       } catch (error) {
-        console.error("Failed to load recent receipts:", error);
-        Alert.alert("Error", "Failed to load recent receipts");
+        console.error("Failed to load recent transactions:", error);
+        Alert.alert("Error", "Failed to load recent transactions");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -60,7 +63,7 @@ export const useRecentReceipts = (limit: number = 5) => {
   }, []);
 
   return {
-    receipts,
+    transactions,
     loading,
     refreshing,
     hasMore,

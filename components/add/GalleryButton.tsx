@@ -2,7 +2,7 @@ import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import React from "react";
-import { Alert, Text, TouchableOpacity } from "react-native";
+import { Alert, StyleSheet, Text, TouchableOpacity } from "react-native";
 
 interface Props {
   onFileSelected: (file: { uri: string; type: string; name: string }) => void;
@@ -46,7 +46,7 @@ export default function GalleryButton({ onFileSelected }: Props) {
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
   fileButton: {
     alignItems: "center",
     padding: 12,
@@ -58,4 +58,4 @@ const styles = {
     marginTop: 8,
     fontSize: 12,
   },
-};
+});

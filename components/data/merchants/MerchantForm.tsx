@@ -5,6 +5,7 @@ import LocationPicker from "@/components/add/LocationPicker";
 import IndustryTypeModal from "@/components/data/merchants/IndustryTypeModal";
 import CountryModal from "@/components/profile/CountryModal";
 import { INDUSTRY_TYPES } from "@/data/industry-types-stripe";
+import { useFileUpload } from "@/utils/useFileUpload";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { Location } from "@/types/data";
 import { Merchant } from "@/types/merchant";
@@ -12,9 +13,10 @@ import { ReceiptFile } from "@/types/receipt";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import countries from "i18n-iso-countries";
+import countries from "i18n-iso-countries/index";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -27,15 +29,13 @@ import {
   View,
 } from "react-native";
 
-// INDUSTRY_TYPES should be moved to a shared constants file (e.g., constants/industries.ts)
-
 interface MerchantFormProps {
   initialData?: Partial<Merchant>;
   initialLocations?: Location[];
   initialLogo?: string | null;
   submitLabel: string;
   onSubmit: (data: any) => Promise<void>;
-  isSubmitting?: boolean; // optional, can be managed internally
+  isSubmitting?: boolean;
 }
 
 export default function MerchantForm({
@@ -49,6 +49,7 @@ export default function MerchantForm({
   const router = useRouter();
   const { colors, styles: themeStyles } = useTheme();
   const { country: userCountry } = useSettingsStore();
+  const { uploadFile, isUploading } = useFileUpload();
 
   // Local state
   const [name, setName] = useState(initialData.name || "");
@@ -75,8 +76,11 @@ export default function MerchantForm({
   const [industryModalVisible, setIndustryModalVisible] = useState(false);
   const [countryModalVisible, setCountryModalVisible] = useState(false);
 
+  // Combined loading state
   const isSubmitting =
-    externalSubmitting !== undefined ? externalSubmitting : saving;
+    externalSubmitting !== undefined
+      ? externalSubmitting
+      : saving || isUploading;
 
   const handleLogoSelected = (file: ReceiptFile) => setLogo(file);
   const handleRemoveLogo = () => setLogo(null);
@@ -87,6 +91,7 @@ export default function MerchantForm({
     const name = countries.getName(code, "en");
     return name ? `${name} (${code})` : code;
   };
+
   const addAlias = () => {
     const trimmed = currentAlias.trim();
     if (trimmed && !alternativeNames.includes(trimmed)) {
@@ -98,36 +103,52 @@ export default function MerchantForm({
   const removeAlias = (index: number) => {
     setAlternativeNames(alternativeNames.filter((_, i) => i !== index));
   };
+
   const handleSave = async () => {
     if (!name.trim()) {
       Alert.alert("Error", "Merchant name is required");
       return;
     }
 
-    const formData = {
-      name: name.trim(),
-      alternative_names: alternativeNames.length ? alternativeNames : null,
-      domain: domain.trim() || null,
-      merchant_logo: logo?.uri || null,
-      industry_type: industryType.trim() || null,
-      country_code: countryCode.trim() || null,
-      tax_registration_id: taxRegistrationId.trim() || null,
-      locations: locations.map((loc) => ({
-        location_address: loc.location_address,
-        city: loc.city,
-        province: loc.province || null,
-        country_code: loc.country_code,
-        zip: loc.zip,
-        external_place_id: loc.external_place_id || null,
-        latitude: loc.latitude || null,
-        longitude: loc.longitude || null,
-      })),
-    };
-
     setSaving(true);
     try {
+      // --- Upload logo if it's a local file ---
+      let logoKey: string | null = null;
+      if (logo) {
+        try {
+          logoKey = await uploadFile(logo, "logos");
+        } catch (err) {
+          // Upload failed – log but continue without logo
+          console.warn("Logo upload failed:", err);
+          Alert.alert(
+            "Warning",
+            "Logo upload failed, but merchant will be saved without it.",
+          );
+        }
+      }
+
+      const formData = {
+        name: name.trim(),
+        alternative_names: alternativeNames.length ? alternativeNames : null,
+        domain: domain.trim() || null,
+        merchant_logo: logoKey, // store the remote key, not local URI
+        industry_type: industryType.trim() || null,
+        country_code: countryCode.trim() || null,
+        tax_registration_id: taxRegistrationId.trim() || null,
+        locations: locations.map((loc) => ({
+          location_address: loc.location_address,
+          city: loc.city,
+          province: loc.province || null,
+          country_code: loc.country_code,
+          zip: loc.zip,
+          external_place_id: loc.external_place_id || null,
+          latitude: loc.latitude || null,
+          longitude: loc.longitude || null,
+        })),
+      };
+
       await onSubmit(formData);
-      // The parent will handle navigation/success alerts
+      // Parent will handle navigation/success
     } catch (error) {
       Alert.alert("Error", "Failed to save merchant");
     } finally {
@@ -175,13 +196,19 @@ export default function MerchantForm({
               >
                 <Ionicons name="close-circle" size={24} color={colors.error} />
               </TouchableOpacity>
+              {isUploading && (
+                <View style={styles.uploadOverlay}>
+                  <ActivityIndicator size="large" color="#fff" />
+                  <Text style={styles.uploadOverlayText}>Uploading logo…</Text>
+                </View>
+              )}
             </TouchableOpacity>
           ) : (
             <GalleryButton onFileSelected={handleLogoSelected} />
           )}
         </View>
 
-        {/* Basic info */}
+        {/* Basic info – unchanged, but add loading state to inputs */}
         <Text style={[styles.inputLabel, { color: colors.text }]}>Name *</Text>
         <TextInput
           style={[
@@ -192,6 +219,7 @@ export default function MerchantForm({
           placeholderTextColor={colors.textMuted}
           value={name}
           onChangeText={setName}
+          editable={!isSubmitting}
         />
 
         <Text style={[styles.inputLabel, { color: colors.text }]}>
@@ -211,6 +239,7 @@ export default function MerchantForm({
             placeholderTextColor={colors.textMuted}
             value={currentAlias}
             onChangeText={setCurrentAlias}
+            editable={!isSubmitting}
             onSubmitEditing={addAlias}
           />
           <TouchableOpacity
@@ -255,6 +284,7 @@ export default function MerchantForm({
           placeholder="e.g., starbucks.com"
           placeholderTextColor={colors.textMuted}
           value={domain}
+          editable={!isSubmitting}
           onChangeText={setDomain}
         />
 
@@ -306,6 +336,7 @@ export default function MerchantForm({
           placeholder="e.g., 12-3456789"
           placeholderTextColor={colors.textMuted}
           value={taxRegistrationId}
+          editable={!isSubmitting}
           onChangeText={setTaxRegistrationId}
         />
 
@@ -315,14 +346,19 @@ export default function MerchantForm({
           countryCode={countryCode}
         />
 
+        {/* Save Button with loading indicator */}
         <TouchableOpacity
           style={[styles.saveButton, { backgroundColor: colors.accent }]}
           onPress={handleSave}
           disabled={isSubmitting}
         >
-          <Text style={[styles.saveButtonText, { color: colors.text }]}>
-            {isSubmitting ? "Saving..." : submitLabel}
-          </Text>
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text style={[styles.saveButtonText, { color: colors.text }]}>
+              {submitLabel}
+            </Text>
+          )}
         </TouchableOpacity>
 
         <View style={{ height: 40 }} />
@@ -433,4 +469,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   aliasText: { fontSize: 14, marginRight: 6 },
+  uploadOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 8,
+  },
+  uploadOverlayText: {
+    color: "#fff",
+    marginTop: 8,
+    fontWeight: "500",
+  },
 });

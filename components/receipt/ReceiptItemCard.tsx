@@ -1,8 +1,8 @@
 // components/add/ReceiptItemCard.tsx
-import { FormReceiptItem } from "@/app/receipt/add";
+import type { FormReceiptItem } from "@/types/receipt";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
-import React, { useLayoutEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   LayoutAnimation,
   Text,
@@ -33,14 +33,7 @@ export default function ReceiptItemCard({
   const { colors, styles: themeStyles } = useTheme();
   const [unitModalVisible, setUnitModalVisible] = useState(false);
   const [itemNameModalVisible, setItemNameModalVisible] = useState(false);
-  const [localExpanded, setLocalExpanded] = useState(isExpanded);
 
-  useLayoutEffect(() => {
-    if (isExpanded !== localExpanded) {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setLocalExpanded(isExpanded);
-    }
-  }, [isExpanded]);
 
   const sanitizePrice = (text: string) => {
     // Allow empty string
@@ -124,7 +117,7 @@ export default function ReceiptItemCard({
           </TouchableOpacity>
           <TouchableOpacity onPress={handleToggle}>
             <Ionicons
-              name={localExpanded ? "chevron-up" : "chevron-down"}
+              name={isExpanded ? "chevron-up" : "chevron-down"}
               size={20}
               color={colors.text}
             />
@@ -132,7 +125,7 @@ export default function ReceiptItemCard({
         </View>
       </View>
 
-      {localExpanded && (
+      {isExpanded && (
         <View
           style={{
             padding: 12,

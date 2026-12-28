@@ -1,6 +1,6 @@
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
-import countries from "i18n-iso-countries";
+import countries from "i18n-iso-countries/index";
 import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity } from "react-native";
 import CountryModal from "./CountryModal";
