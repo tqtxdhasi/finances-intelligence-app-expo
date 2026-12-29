@@ -1,3 +1,4 @@
+import {imageSource} from "@/hooks/receipt/uploadReceipt";
 // components/add/FilePreviewModal.tsx (already image-only)
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -48,7 +49,7 @@ export default function FilePreviewModal({ visible, file, onClose }: Props) {
             showsHorizontalScrollIndicator={false}
           >
             <Image
-              source={{ uri: file.uri }}
+              source={imageSource(file.uri)}
               style={styles.fullImage}
               resizeMode="contain"
             />

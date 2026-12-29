@@ -1,33 +1,34 @@
-// executeQuery.ts
-const accountId = process.env.EXPO_PUBLIC_CLOUDFLARE_ACCOUNT_ID;
-const apiToken = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_API_TOKEN;
-const databaseId = process.env.EXPO_PUBLIC_CLOUDFLARE_D1_DATABASE_ID;
+import { currentConnection } from "@/utils/receiptLab";
+
+export async function executeBatch(
+  batch: { sql: string; params?: unknown[] }[],
+) {
+  return request({ batch });
+}
+
+async function request(payload: object) {
+  const server = currentConnection();
+  if (!server) throw Error("Connect to ReceiptLab in Settings.");
+  const response = await fetch(server.url + "/v1/d1/query", {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      Authorization: "Bearer " + server.token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success)
+    throw Error(data.error || "Local finance query failed");
+  return data.result;
+}
 
 export const executeQuery = async (
   sql: string,
   params: any[] = [],
 ): Promise<any> => {
-  if (!accountId || !apiToken || !databaseId) {
-    throw new Error("D1 configuration missing");
-  }
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ sql, params: params }),
-    },
-  );
-
-  const data = await response.json();
-  if (!data.success) {
-    throw new Error(`D1 API error: ${JSON.stringify(data.errors)}`);
-  }
-
-  const result = data.result[0];
+  const result = (await request({ sql, params }))[0];
   if (!result) return [];
 
   const isSelect = sql.trim().toUpperCase().startsWith("SELECT");

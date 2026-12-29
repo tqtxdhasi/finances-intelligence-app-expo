@@ -1,3 +1,4 @@
+import { useSettingsStore } from "@/stores/settingsStore";
 // hooks/useUser.ts
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
@@ -12,6 +13,27 @@ export interface UserSettings {
   accentColor: string;
 }
 
+let initializing: Promise<string> | undefined;
+async function ensureUser() {
+  const id =
+    (await AsyncStorage.getItem(USER_ID_KEY)) ||
+    "user_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+  const { currency, country, theme, accentColor } = useSettingsStore.getState();
+  await executeQuery(
+    "INSERT OR IGNORE INTO users (id,email,name,default_currency,default_country,theme,accent_color) VALUES (?,?,?,?,?,?,?)",
+    [
+      id,
+      id + "@local.receipts.app",
+      "Default User",
+      currency,
+      country,
+      theme,
+      accentColor,
+    ],
+  );
+  await AsyncStorage.setItem(USER_ID_KEY, id);
+  return id;
+}
 export function useUser() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -20,63 +42,25 @@ export function useUser() {
   useEffect(() => {
     const initUser = async () => {
       try {
-        let id = await AsyncStorage.getItem(USER_ID_KEY);
-
-        if (!id) {
-          // Generate new ID
-          id = `user_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-          await AsyncStorage.setItem(USER_ID_KEY, id);
-
-          // Default settings
-          const defaultCurrency = "PLN";
-          const defaultCountry = "PL";
-          const defaultTheme = "dark";
-          const defaultAccentColor = "#ff9800";
-
-          // Insert into D1
-          await executeQuery(
-            `INSERT OR IGNORE INTO users (id, email, name, default_currency, default_country, theme, accent_color, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              id,
-              `${id}@local.receipts.app`,
-              "Default User",
-              defaultCurrency,
-              defaultCountry,
-              defaultTheme,
-              defaultAccentColor,
-              new Date().toISOString(),
-              new Date().toISOString(),
-            ],
-          );
-
-          setSettings({
-            currency: defaultCurrency,
-            country: defaultCountry,
-            theme: defaultTheme,
-            accentColor: defaultAccentColor,
-          });
-
-          console.log("✅ New user created:", id);
-        } else {
-          // Fetch existing user settings from DB
-          const result = await executeQuery(
-            `SELECT default_currency, default_country, theme, accent_color 
+        initializing ??= ensureUser().finally(() => {
+          initializing = undefined;
+        });
+        const id = await initializing;
+        // Fetch existing user settings from DB
+        const result = await executeQuery(
+          `SELECT default_currency, default_country, theme, accent_color 
              FROM users WHERE id = ?`,
-            [id],
-          );
+          [id],
+        );
 
-          if (result && result.length > 0) {
-            setSettings({
-              currency: result[0].default_currency,
-              country: result[0].default_country,
-              theme: result[0].theme || "dark",
-              accentColor: result[0].accent_color || "#ff9800",
-            });
-          }
-          console.log("👤 Existing user:", id);
+        if (result && result.length > 0) {
+          setSettings({
+            currency: result[0].default_currency,
+            country: result[0].default_country,
+            theme: result[0].theme || "dark",
+            accentColor: result[0].accent_color || "#ff9800",
+          });
         }
-
         setUserId(id);
       } catch (error) {
         console.error("Failed to initialize user:", error);

@@ -13,8 +13,7 @@ import {
 
 const PAYMENT_TYPES = [
   "Cash",
-  "Credit Card",
-  "Debit Card",
+  "Card",
   "Bank Transfer",
   "Mobile Payment",
   "PayPal",

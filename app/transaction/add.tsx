@@ -3,14 +3,11 @@ import CategoryField from "@/components/add/CategoryField";
 import CurrencyField from "@/components/add/CurrencyField";
 import DateField from "@/components/add/DateField";
 import FilePreviewModal from "@/components/add/FilePreviewModal";
-import FileUploadSection from "@/components/add/FileUploadSection";
+import FileUploadSection, {type ReceiptFill} from "@/components/add/FileUploadSection";
 import MerchantField from "@/components/add/MerchantField";
 import PaymentTypeField from "@/components/add/PaymentTypeField";
 import ReceiptItemsSection from "@/components/add/ReceiptItemsSection";
 import ReceiptReviewSummary from "@/components/add/ReceiptReviewSummary";
-import ReceiptTextPreview, {
-  type ReceiptFill,
-} from "@/components/add/ReceiptTextPreview";
 import TimeField from "@/components/add/TimeField";
 import { generateId } from "@/hooks/category/createCategory";
 import { executeQuery } from "@/hooks/executeQuery";
@@ -253,9 +250,12 @@ export default function AddTransactionScreen() {
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [time, setTime] = useState("");
   const [paymentType, setPaymentType] = useState("");
+  // A payment chosen for an earlier scan must not teach the replacement.
+  const manualPayment = React.useRef<string | null>(null);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const { uploadFile, isUploading } = useFileUpload();
+  const [scanning, setScanning] = useState(false);
   const isSaving = saving || isUploading;
 
   // Receipt attachment state (only for expenses)
@@ -289,6 +289,8 @@ export default function AddTransactionScreen() {
       setReceiptFile(null);
       setPreviewVisible(false);
       if (review) {
+        if (!manualPayment.current) setPaymentType("");
+        manualPayment.current = null;
         setReview(undefined);
         setCurrency(undefined);
       }
@@ -324,11 +326,16 @@ export default function AddTransactionScreen() {
     setCurrency("PLN");
     setDate(fill.date);
     setTime(fill.time);
-    if (
-      !merchantId ||
-      (fill.vendor &&
-        merchantName.trim().toLowerCase() !== fill.vendor.trim().toLowerCase())
-    ) {
+    if (manualPayment.current === "before-scan") {
+      manualPayment.current = fill.ticket?.reviewId ?? null;
+    } else {
+      manualPayment.current = null;
+      setPaymentType(fill.autofill?.payment ?? "");
+    }
+    const match = fill.autofill?.merchant;
+    if (match) {
+      handleMerchantSelect(match);
+    } else {
       setMerchantName(fill.vendor);
       setMerchantAddress("");
       setMerchantId(null);
@@ -396,11 +403,11 @@ export default function AddTransactionScreen() {
     const done = (message: string) =>
       Alert.alert(
         "Saved",
-        message + (uploadFailed ? " The image could not be uploaded." : ""),
+        message + (uploadFailed ? " The file could not be uploaded." : ""),
         [{ text: "OK", onPress: leave }],
         { cancelable: false },
       );
-    const sendReview = async () => {
+    const sendReview = async (transactionId: string) => {
       if (!ticket)
         return done(
           withReceipt ? "Transaction and receipt saved." : "Transaction saved.",
@@ -410,7 +417,14 @@ export default function AddTransactionScreen() {
           "Transaction and receipt saved. ReceiptLab disconnected before learning.",
         );
       try {
-        await confirmReview(ticket, merchantName, receiptTotal, receiptItems);
+        await confirmReview(
+          ticket,
+          merchantName,
+          receiptTotal,
+          receiptItems,
+          transactionId,
+          manualPayment.current === ticket.reviewId,
+        );
         done("Transaction, receipt and review saved.");
       } catch {
         Alert.alert(
@@ -421,7 +435,7 @@ export default function AddTransactionScreen() {
             {
               text: "Retry review",
               onPress: () => {
-                void sendReview();
+                void sendReview(transactionId);
               },
             },
           ],
@@ -484,7 +498,7 @@ export default function AddTransactionScreen() {
             return;
           }
         }
-        await sendReview();
+        await sendReview(transaction.id);
       };
       await finish();
     } catch (error) {
@@ -511,7 +525,7 @@ export default function AddTransactionScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
-        pointerEvents={isSaving ? "none" : "auto"}
+        pointerEvents={isSaving || scanning ? "none" : "auto"}
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         keyboardShouldPersistTaps="handled"
@@ -577,13 +591,16 @@ export default function AddTransactionScreen() {
         {/* Receipt Section (visible only when attachReceipt is true) */}
         {withReceipt && (
           <View>
-            <ReceiptTextPreview
-              disabled={isSaving}
-              file={receiptFile}
-              onApply={applyReceipt}
-            />
             <FileUploadSection
               file={receiptFile}
+              scan={{
+                busy: scanning,
+                setBusy: setScanning,
+                apply: applyReceipt,
+                hasItems: !!review || receiptItems.length > 1 || receiptItems.some(
+                  item => !!(item.name.trim() || item.price || item.discount || item.quantity !== "1" || item.unit !== "pcs"),
+                ),
+              }}
               isUploading={isUploading}
               onFileSelected={setReceiptFile}
               onRemoveFile={() => setReceiptFile(null)}
@@ -603,6 +620,7 @@ export default function AddTransactionScreen() {
               />
             )}
             <ReceiptItemsSection
+              key={review?.ticket?.reviewId ?? "manual"}
               receiptItems={receiptItems}
               onAddReceiptItem={addNewReceiptItem}
               onUpdateReceiptItem={updateReceiptItem}
@@ -693,7 +711,10 @@ export default function AddTransactionScreen() {
           />
           <PaymentTypeField
             paymentType={paymentType}
-            onPaymentTypeChange={setPaymentType}
+            onPaymentTypeChange={(value) => {
+              manualPayment.current = review?.ticket?.reviewId ?? "before-scan";
+              setPaymentType(value);
+            }}
           />
           <View style={styles.inputGroup}>
             <Text style={[styles.label, { color: colors.textSecondary }]}>
@@ -721,10 +742,10 @@ export default function AddTransactionScreen() {
           style={[
             styles.saveButton,
             { backgroundColor: colors.accent },
-            isSaving && styles.saveButtonDisabled,
+            (isSaving || scanning) && styles.saveButtonDisabled,
           ]}
           onPress={validateAndSave}
-          disabled={isSaving}
+          disabled={isSaving || scanning}
         >
           {isSaving ? (
             <ActivityIndicator size="small" color="#fff" />

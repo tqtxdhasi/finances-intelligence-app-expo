@@ -1,6 +1,6 @@
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTheme } from "@/utils/theme";
-import type { ReceiptFill } from "./ReceiptTextPreview";
+import type { ReceiptFill } from "./FileUploadSection";
 
 export default function ReceiptReviewSummary({
   review,

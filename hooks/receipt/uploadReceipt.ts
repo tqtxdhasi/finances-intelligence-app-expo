@@ -1,52 +1,33 @@
-import { AwsClient } from "aws4fetch";
 import { File } from "expo-file-system";
-
-const accountId = process.env.EXPO_PUBLIC_CLOUDFLARE_ACCOUNT_ID;
-const bucketName = process.env.EXPO_PUBLIC_CLOUDFLARE_R2_BUCKET_NAME;
-const accessKeyId = process.env.EXPO_PUBLIC_CLOUDFLARE_ACCESS_KEY_ID;
-const secretAccessKey = process.env.EXPO_PUBLIC_CLOUDFLARE_SECRET_ACCESS_KEY;
-
-if (!accountId || !bucketName || !accessKeyId || !secretAccessKey) {
-  throw new Error(
-    "Missing R2 configuration. Please set EXPO_PUBLIC_CLOUDFLARE_ACCOUNT_ID, EXPO_PUBLIC_CLOUDFLARE_R2_BUCKET_NAME, EXPO_PUBLIC_CLOUDFLARE_ACCESS_KEY_ID, EXPO_PUBLIC_CLOUDFLARE_SECRET_ACCESS_KEY.",
-  );
+import { currentConnection } from "@/utils/receiptLab";
+export async function uploadReceipt(
+  localUri: string,
+  _folder = "receipts",
+): Promise<string> {
+  const server = currentConnection();
+  if (!server) throw Error("Connect to ReceiptLab first.");
+  const file = new File(localUri);
+  if (file.size > 20 * 1024 * 1024) throw Error("File exceeds 20 MiB.");
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+  const response = await fetch(server.url + "/v1/media", {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      Authorization: "Bearer " + server.token,
+      "Content-Type": isPdf ? "application/pdf" : file.type || "image/jpeg",
+    },
+    body: await file.arrayBuffer(),
+  });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "Upload failed");
+  return "receiptlab:" + data.id + (isPdf ? ".pdf" : "");
 }
 
-const aws = new AwsClient({
-  accessKeyId,
-  secretAccessKey,
-  region: "auto",
-  service: "s3",
-});
-
-export const uploadReceipt = async (
-  localUri: string,
-  folder: string = "receipts",
-): Promise<string> => {
-  const file = new File(localUri);
-
-  const filename = file.name || localUri.split("/").pop() || "file.jpg";
-  const ext = filename.includes(".") ? filename.split(".").pop() : "jpg";
-  const fileKey = `${folder}/${Date.now()}-${Math.random().toString(36).substr(2, 6)}.${ext}`;
-
-  const url = `https://${bucketName}.${accountId}.r2.cloudflarestorage.com/${fileKey}`;
-
-  // File extends Blob: aws4fetch hashes it via arrayBuffer(), and
-  // expo/fetch accepts Blob bodies.
-  const uploadResponse = await aws.fetch(url, {
-    method: "PUT",
-    body: file,
-    headers: {
-      "Content-Type": file.type || `image/${ext}`,
-    },
-  });
-
-  if (!uploadResponse.ok) {
-    const errorText = await uploadResponse.text();
-    throw new Error(
-      `R2 upload failed (${uploadResponse.status}): ${errorText}`,
-    );
-  }
-
-  return fileKey;
-};
+export function imageSource(uri: string) {
+  const server = currentConnection();
+  if (!server || !/^receiptlab:[a-f0-9-]{36}$/.test(uri)) return { uri };
+  return {
+    uri: server.url + "/v1/media/" + uri.slice("receiptlab:".length),
+    headers: { Authorization: "Bearer " + server.token },
+  };
+}

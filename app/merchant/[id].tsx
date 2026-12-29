@@ -1,3 +1,4 @@
+import {imageSource} from "@/hooks/receipt/uploadReceipt";
 import { useGetMerchantById } from "@/hooks/merchant/useGetMerchantById";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -150,7 +151,7 @@ export default function MerchantDetailScreen() {
         {merchant.merchant_logo && (
           <View style={styles.logoContainer}>
             <Image
-              source={{ uri: merchant.merchant_logo }}
+              source={imageSource(merchant.merchant_logo)}
               style={styles.logo}
               resizeMode="contain"
             />

@@ -1,3 +1,4 @@
+import {imageSource} from "@/hooks/receipt/uploadReceipt";
 // components/merchant/MerchantForm.tsx
 import FilePreviewModal from "@/components/add/FilePreviewModal";
 import GalleryButton from "@/components/add/GalleryButton";
@@ -186,7 +187,7 @@ export default function MerchantForm({
               onPress={handlePreviewLogo}
             >
               <Image
-                source={{ uri: logo.uri }}
+                source={imageSource(logo.uri)}
                 style={styles.imagePreview}
                 resizeMode="contain"
               />

@@ -1,31 +1,21 @@
-// hooks/clearDatabase.ts
-import { executeQuery } from "./executeQuery";
+import { executeBatch } from "./executeQuery";
 
-export async function clearDatabase(): Promise<void> {
-  // Disable foreign key checks temporarily to allow truncation in any order
-  await executeQuery("PRAGMA foreign_keys = OFF");
-
-  try {
-    // List all tables (order doesn't matter with FK off, but we'll do child→parent for clarity)
-    const tables = [
+export async function clearDatabase() {
+  // Delete children first, in one transaction with foreign keys enabled.
+  await executeBatch(
+    [
       "receipt_items",
       "receipts",
+      "transactions",
       "product_aliases",
       "products",
+      "merchant_category_constraints",
       "merchant_locations",
       "locations",
       "merchants",
       "categories",
       "users",
-    ];
-
-    for (const table of tables) {
-      await executeQuery(`DELETE FROM ${table}`);
-      // Reset auto-increment (SQLite uses sqlite_sequence)
-      await executeQuery(`DELETE FROM sqlite_sequence WHERE name = ?`, [table]);
-    }
-  } finally {
-    // Re-enable foreign keys
-    await executeQuery("PRAGMA foreign_keys = ON");
-  }
+      "finance_media",
+    ].map((table) => ({ sql: "DELETE FROM " + table })),
+  );
 }

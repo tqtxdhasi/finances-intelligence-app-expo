@@ -1,3 +1,6 @@
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+import { useSyncExternalStore } from "react";
 import type { ReceiptFile } from "@/types/receipt";
 import type { Receipt, ReviewLine } from "@/vendor/receiptlab";
 import { File } from "expo-file-system";
@@ -8,14 +11,114 @@ export type ReviewTicket = {
   reviewId: string;
   connection: Connection;
 };
-type Analysis = { receipt: Receipt; sourceId: string; reviewId: string };
-// The bearer token lives only in this app session.
-let connection: Connection | undefined;
+export type ScanDefaults = {
+  merchant?: { id: string; name: string; address: string; locationId?: string };
+  payment?: string;
+};
+type Analysis = {
+  receipt: Receipt;
+  sourceId: string;
+  reviewId: string;
+  autofill?: ScanDefaults;
+};
+const key = "receiptlab.connection.v1";
+const listeners = new Set<() => void>();
+let state = {
+  server: undefined as Connection | undefined,
+  busy: false,
+  error: "",
+  online: false,
+};
+function publish(update: Partial<typeof state>) {
+  state = { ...state, ...update };
+  listeners.forEach((fn) => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+const snapshot = () => state;
+export function useReceiptLab() {
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
 export function currentConnection() {
-  return connection;
+  return state.server;
+}
+
+// Serialize startup, changes and reset so a late restore cannot undo Forget.
+let pending = Promise.resolve();
+function manage(task: () => Promise<void>) {
+  const operation = pending.then(async () => {
+    publish({ busy: true, error: "" });
+    try {
+      await task();
+    } catch (e) {
+      publish({
+        error: e instanceof Error ? e.message : "ReceiptLab unavailable.",
+      });
+      throw e;
+    } finally {
+      publish({ busy: false });
+    }
+  });
+  pending = operation.catch(() => {});
+  return operation;
 }
 export function disconnect() {
-  connection = undefined;
+  return manage(async () => {
+    if (Platform.OS !== "web") await SecureStore.deleteItemAsync(key);
+    publish({ server: undefined, online: false });
+  });
+}
+function credentials(address: string, token: string) {
+  const url = address.trim().replace(/\/(v1\/?)?$/, "");
+  if (
+    !/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(url) ||
+    !/^[\x21-\x7e]{24,256}$/.test(token.trim())
+  )
+    throw Error("Enter your PC address and ReceiptLab token.");
+  return { url, token: token.trim() };
+}
+async function check(server: Connection) {
+  const health = await request<{ confirmations: boolean }>(server, "health");
+  if (!health.confirmations)
+    throw Error("Enable learning on the ReceiptLab server.");
+}
+export function reconnect() {
+  return manage(async () => {
+    const server = state.server;
+    if (!server) return;
+    try {
+      await check(server);
+      publish({ online: true });
+    } catch (e) {
+      publish({ online: false });
+      throw e;
+    }
+  });
+}
+export async function restoreReceiptLab() {
+  if (Platform.OS === "web") return;
+  await manage(async () => {
+    if (state.server) return;
+    const raw = await SecureStore.getItemAsync(key);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    publish({ server: credentials(saved.url, saved.token) });
+  }).catch(() => {});
+  if (state.server) await reconnect().catch(() => {});
+}
+export function connect(address: string, token: string) {
+  return manage(async () => {
+    const server = credentials(address, token);
+    await check(server);
+    await SecureStore.setItemAsync(key, JSON.stringify(server), {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    });
+    publish({ server, online: true });
+  });
 }
 
 async function request<T>(
@@ -44,6 +147,13 @@ async function request<T>(
       signal: controller.signal,
       redirect: "error",
     });
+    if (server === state.server && response.ok)
+      publish({ online: true, error: "" });
+    if (server === state.server && response.status === 401)
+      publish({
+        online: false,
+        error: "Forget the server and enter the updated token.",
+      });
     if (!response.ok)
       throw Error(
         response.status === 401
@@ -53,22 +163,20 @@ async function request<T>(
               ").",
       );
     return (await response.json()) as T;
+  } catch (error) {
+    if (
+      server === state.server &&
+      (error instanceof TypeError || controller.signal.aborted)
+    )
+      publish({
+        online: false,
+        error: "Check your PC connection and ReceiptLab token.",
+      });
+    throw error;
   } finally {
     clearTimeout(timeout);
   }
 }
-export async function connect(address: string, token: string) {
-  const url = address.trim().replace(/\/(v1\/?)?$/, "");
-  if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(url) || !token.trim())
-    throw Error("Enter your PC address and token.");
-  const server = { url, token: token.trim() };
-  const health = await request<{ confirmations: boolean }>(server, "health");
-  if (!health.confirmations)
-    throw Error("Start the updated ReceiptLab server with learning enabled.");
-  connection = server;
-  return server;
-}
-
 export async function analyzeRemote(
   server: Connection,
   input: ReceiptFile | string,
@@ -83,14 +191,14 @@ export async function analyzeRemote(
     body.append("file", new File(input.uri));
   }
 
-  const { sourceId, reviewId, receipt } = await request<Analysis>(
+  const { sourceId, reviewId, receipt, autofill } = await request<Analysis>(
     server,
     "analyze",
     body,
   );
   if (!reviewId || !receipt?.items?.length)
     throw Error("No product lines found. Try a clearer scan.");
-  return { receipt, ticket: { sourceId, reviewId, connection: server } };
+  return { receipt, autofill, ticket: { sourceId, reviewId, connection: server } };
 }
 
 export async function confirmReview(
@@ -98,11 +206,15 @@ export async function confirmReview(
   vendor: string,
   total: string,
   items: ReviewLine[],
+  transactionId: string,
+  paymentEdited: boolean,
 ) {
   const { connection: server, sourceId, reviewId } = ticket;
   const result = await request<{ ok: boolean }>(server, "confirm", {
     sourceId,
     reviewId,
+    transactionId,
+    paymentEdited,
     vendor,
     total,
     currency: "PLN",

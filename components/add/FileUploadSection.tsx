@@ -1,8 +1,18 @@
+import * as DocumentPicker from "expo-document-picker";
+import * as Sharing from "expo-sharing";
+import {
+  analyzeRemote,
+  currentConnection,
+  type ReviewTicket,
+  type ScanDefaults,
+} from "@/utils/receiptLab";
+import { partialReceipt, type ReviewDraft } from "@/vendor/receiptlab";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Image,
   Text,
@@ -13,12 +23,23 @@ import { ReceiptFile } from "../../types/receipt";
 import CameraButton from "./CameraButton";
 import GalleryButton from "./GalleryButton";
 
+export type ReceiptFill = ReviewDraft & {
+  ticket?: ReviewTicket;
+  autofill?: ScanDefaults;
+};
+
 interface Props {
+  scan?: {
+    busy: boolean;
+    setBusy: (busy: boolean) => void;
+    apply: (fill: ReceiptFill) => void;
+    hasItems: boolean;
+  };
   file: ReceiptFile | null;
   onFileSelected: (file: ReceiptFile) => void;
   onRemoveFile: () => void;
   onPreviewPress: () => void;
-  isUploading?: boolean; // new
+  isUploading?: boolean;
 }
 
 export default function FileUploadSection({
@@ -26,9 +47,65 @@ export default function FileUploadSection({
   onFileSelected,
   onRemoveFile,
   onPreviewPress,
+  scan,
   isUploading = false,
 }: Props) {
   const { colors, styles: themeStyles } = useTheme();
+
+  const [error, setError] = React.useState("");
+  const busy = isUploading || scan?.busy;
+  const pdf = file?.type === "application/pdf";
+
+  async function read(next: ReceiptFile) {
+    if (!scan || busy) return;
+    scan.setBusy(true);
+    setError("");
+    try {
+      const connection = currentConnection();
+      if (!connection) throw Error();
+      const { receipt, ticket, autofill } = await analyzeRemote(connection, next);
+      const fill = { ...partialReceipt(receipt), ticket, autofill };
+      onFileSelected(next);
+      scan.apply(fill);
+    } catch {
+      if (!scan.hasItems && !file) onFileSelected(next);
+      setError(
+        scan.hasItems || file
+          ? "Couldn’t read this file. Your receipt is unchanged."
+          : "Couldn’t read this file. Try another scan or enter items below.",
+      );
+    } finally {
+      scan.setBusy(false);
+    }
+  }
+
+  function select(next: ReceiptFile) {
+    if (busy) return;
+    if (!scan) return onFileSelected(next);
+    if (!scan.hasItems) return void read(next);
+    Alert.alert(
+      "Replace receipt?",
+      "A successful scan will replace the current items and receipt details.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Replace", onPress: () => void read(next) },
+      ],
+    );
+  }
+
+  async function pickPdf() {
+    try {
+      const pick = await DocumentPicker.getDocumentAsync({
+        type: "application/pdf",
+        copyToCacheDirectory: true,
+      });
+      if (pick.canceled) return;
+      const { uri, name } = pick.assets[0];
+      select({ uri, name, type: "application/pdf" });
+    } catch {
+      setError("Couldn’t open the file picker.");
+    }
+  }
 
   return (
     <View
@@ -38,22 +115,67 @@ export default function FileUploadSection({
       ]}
     >
       <Text style={[themeStyles.title, styles.sectionTitle]}>
-        Receipt Image (Optional)
+        {scan ? "Receipt" : "Receipt Image (Optional)"}
       </Text>
 
       <View style={styles.fileButtons}>
-        <CameraButton onFileSelected={onFileSelected} />
-        <GalleryButton onFileSelected={onFileSelected} />
+        <CameraButton onFileSelected={select} />
+        <GalleryButton onFileSelected={select} />
+        {scan && (
+          <TouchableOpacity
+            onPress={pickPdf}
+            disabled={busy}
+            style={[styles.pdfButton, { backgroundColor: colors.surfaceLight }]}
+          >
+            <Ionicons name="document-text" size={24} color={colors.accent} />
+            <Text style={{ color: colors.text, fontSize: 12, marginTop: 8 }}>
+              PDF
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
-
-      {file && (
+      {scan?.busy && (
+        <View style={styles.progress}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={{ color: colors.textSecondary }}>Reading receipt…</Text>
+        </View>
+      )}
+      {!!error && (
+        <Text style={{ color: colors.error, marginTop: 10 }}>{error}</Text>
+      )}
+      {file && !scan?.busy && (
         <TouchableOpacity
           style={[styles.filePreview, { backgroundColor: colors.surfaceLight }]}
-          onPress={onPreviewPress}
+          onPress={
+            pdf
+              ? () =>
+                  void Sharing.shareAsync(file.uri, {
+                    mimeType: "application/pdf",
+                    UTI: "com.adobe.pdf",
+                  }).catch(() => setError("Couldn’t open PDF."))
+              : onPreviewPress
+          }
           disabled={isUploading}
         >
-          <Image source={{ uri: file.uri }} style={styles.imagePreview} />
-          <TouchableOpacity onPress={onRemoveFile} style={styles.removeFile}>
+          {pdf ? (
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.accent, paddingRight: 28 }}
+            >
+              {file.name}
+            </Text>
+          ) : (
+            <Image source={{ uri: file.uri }} style={styles.imagePreview} />
+          )}
+          <TouchableOpacity
+            disabled={busy}
+            onPress={(event) => {
+              event.stopPropagation();
+              setError("");
+              onRemoveFile();
+            }}
+            style={styles.removeFile}
+          >
             <Ionicons name="close-circle" size={24} color={colors.error} />
           </TouchableOpacity>
           {isUploading && (
@@ -82,7 +204,19 @@ const styles = StyleSheet.create({
   fileButtons: {
     flexDirection: "row",
     justifyContent: "space-around",
-    marginBottom: 16,
+  },
+  pdfButton: {
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 8,
+    flex: 1,
+    marginHorizontal: 4,
+  },
+  progress: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
   },
   filePreview: {
     marginTop: 16,

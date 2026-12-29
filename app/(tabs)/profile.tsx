@@ -1,3 +1,5 @@
+import ReceiptLabSettings from "@/components/profile/ReceiptLabSettings";
+import { disconnect } from "@/utils/receiptLab";
 // app/profile.tsx (or wherever ProfileScreen is)
 import AccentColorSelector from "@/components/profile/AccentColorSelector";
 import CountrySelector from "@/components/profile/CountrySelector";
@@ -14,6 +16,7 @@ import { useRouter } from "expo-router";
 import React from "react";
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -124,7 +127,7 @@ export default function ProfileScreen() {
   const handleResetApp = async () => {
     Alert.alert(
       "Reset App",
-      "This will clear all your data and restart the app. You will start as a new user. Are you sure?",
+      "This will erase the finance database and saved images on your PC and restart the app. You will start as a new user. Are you sure?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -132,13 +135,13 @@ export default function ProfileScreen() {
           style: "destructive",
           onPress: async () => {
             try {
+              await clearDatabase();
               // Clear AsyncStorage keys
               await AsyncStorage.removeItem("@receipt_user_id");
               await AsyncStorage.removeItem("@app_first_launch");
               await AsyncStorage.removeItem("app_settings"); // Clear settings store
 
-              // Clear all database tables
-              await clearDatabase();
+              await disconnect();
 
               // Reset settings store
               resetSettings();
@@ -194,6 +197,13 @@ export default function ProfileScreen() {
           onCountryChange={handleCountryChange}
         />
       </View>
+
+      {Platform.OS !== "web" && (
+        <View style={[themeStyles.card, styles.section]}>
+          <Text style={[themeStyles.title, styles.sectionTitle]}>ReceiptLab</Text>
+          <ReceiptLabSettings />
+        </View>
+      )}
 
       {/* Reset Settings Button (settings only) */}
       <ResetButton onReset={handleResetSettings} />

@@ -1,3 +1,8 @@
+import { useEffect, useState } from "react";
+import ReceiptLabSettings from "@/components/profile/ReceiptLabSettings";
+import { useTheme } from "@/utils/theme";
+import { ScrollView, Text } from "react-native";
+import { useReceiptLab, restoreReceiptLab } from "@/utils/receiptLab";
 // app/_layout.tsx (or RootLayout)
 import { useFirstLaunch } from "@/hooks/useFirstLaunch";
 import { useSyncSettings } from "@/hooks/useSyncSettings";
@@ -57,13 +62,50 @@ function LayoutContent() {
   );
 }
 
-export default function RootLayout() {
-  return (
-    <SafeAreaProvider>
-      {/* Wrap LayoutContent with QueryProvider */}
+function FinanceStartup() {
+  const { server, online } = useReceiptLab();
+  const { colors, styles: theme } = useTheme();
+  const [restored, setRestored] = useState(false);
+  const [ready, setReady] = useState(false);
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    void restoreReceiptLab().finally(() => setRestored(true));
+  }, []);
+  useEffect(() => {
+    if (!server) setReady(false);
+    else if (online) setReady(true);
+  }, [server, online]);
+  if (!restored) return <ActivityIndicator style={styles.loadingContainer} />;
+  if (server && ready)
+    return (
       <QueryProvider>
         <LayoutContent />
       </QueryProvider>
+    );
+  return (
+    <ScrollView
+      style={theme.container}
+      contentContainerStyle={{
+        paddingTop: insets.top + 24,
+        paddingHorizontal: 20,
+      }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={theme.card}>
+        <Text style={theme.title}>ReceiptLab</Text>
+        <Text style={{ color: colors.textSecondary, marginVertical: 14 }}>
+          Connect to the PC that stores your finances.
+        </Text>
+        <ReceiptLabSettings />
+      </View>
+    </ScrollView>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <FinanceStartup />
     </SafeAreaProvider>
   );
 }

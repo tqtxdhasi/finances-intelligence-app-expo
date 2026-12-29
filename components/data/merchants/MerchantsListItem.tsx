@@ -1,3 +1,4 @@
+import {imageSource} from "@/hooks/receipt/uploadReceipt";
 // components/merchants/MerchantsListItem.tsx
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useTheme } from "@/utils/theme";
@@ -33,7 +34,7 @@ export const MerchantsListItem: React.FC<MerchantsListItemProps> = ({
       <View style={styles.iconContainer}>
         {merchant.merchant_logo ? (
           <Image
-            source={{ uri: merchant.merchant_logo }}
+            source={imageSource(merchant.merchant_logo)}
             style={styles.logo}
             resizeMode="cover"
           />
