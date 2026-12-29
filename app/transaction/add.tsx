@@ -37,6 +37,7 @@ import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -273,6 +274,11 @@ export default function AddTransactionScreen() {
     },
   ]);
   const [receiptFile, setReceiptFile] = useState<ReceiptFile | null>(null);
+
+  const openReceiptPreview = () => {
+    Keyboard.dismiss();
+    setPreviewVisible(true);
+  };
 
   const toggleAttachment = (enabled: boolean) => {
     setAttachReceipt(enabled);
@@ -604,7 +610,7 @@ export default function AddTransactionScreen() {
               isUploading={isUploading}
               onFileSelected={setReceiptFile}
               onRemoveFile={() => setReceiptFile(null)}
-              onPreviewPress={() => setPreviewVisible(true)}
+              onPreviewPress={openReceiptPreview}
             />
             <FilePreviewModal
               visible={previewVisible}
@@ -620,6 +626,11 @@ export default function AddTransactionScreen() {
               />
             )}
             <ReceiptItemsSection
+              onPreviewReceipt={
+                receiptFile && (Platform.OS === "ios" || receiptFile.type !== "application/pdf")
+                  ? openReceiptPreview
+                  : undefined
+              }
               key={review?.ticket?.reviewId ?? "manual"}
               receiptItems={receiptItems}
               onAddReceiptItem={addNewReceiptItem}

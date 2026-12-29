@@ -15,6 +15,7 @@ import {
   Alert,
   StyleSheet,
   Image,
+  Platform,
   Text,
   TouchableOpacity,
   View,
@@ -22,6 +23,7 @@ import {
 import { ReceiptFile } from "../../types/receipt";
 import CameraButton from "./CameraButton";
 import GalleryButton from "./GalleryButton";
+import ReceiptPdfPreview from "./ReceiptPdfPreview";
 
 export type ReceiptFill = ReviewDraft & {
   ticket?: ReviewTicket;
@@ -146,8 +148,10 @@ export default function FileUploadSection({
       {file && !scan?.busy && (
         <TouchableOpacity
           style={[styles.filePreview, { backgroundColor: colors.surfaceLight }]}
+          accessibilityRole="button"
+          accessibilityLabel={pdf ? "Open receipt PDF" : "Preview receipt image"}
           onPress={
-            pdf
+            pdf && Platform.OS !== "ios"
               ? () =>
                   void Sharing.shareAsync(file.uri, {
                     mimeType: "application/pdf",
@@ -157,7 +161,9 @@ export default function FileUploadSection({
           }
           disabled={isUploading}
         >
-          {pdf ? (
+          {pdf && Platform.OS === "ios" ? (
+            <ReceiptPdfPreview key={file.uri} uri={file.uri} thumbnail />
+          ) : pdf ? (
             <Text
               numberOfLines={1}
               style={{ color: colors.accent, paddingRight: 28 }}
@@ -169,6 +175,7 @@ export default function FileUploadSection({
           )}
           <TouchableOpacity
             disabled={busy}
+            accessibilityLabel="Remove attachment"
             onPress={(event) => {
               event.stopPropagation();
               setError("");

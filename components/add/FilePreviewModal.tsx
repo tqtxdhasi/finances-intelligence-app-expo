@@ -1,9 +1,11 @@
-import {imageSource} from "@/hooks/receipt/uploadReceipt";
-// components/add/FilePreviewModal.tsx (already image-only)
+import { imageSource } from "@/hooks/receipt/uploadReceipt";
+import * as Sharing from "expo-sharing";
+import ReceiptPdfPreview from "./ReceiptPdfPreview";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
-  Dimensions,
+  Alert,
+  useWindowDimensions,
   Image,
   Modal,
   ScrollView,
@@ -20,10 +22,10 @@ interface Props {
   onClose: () => void;
 }
 
-const { width, height } = Dimensions.get("window");
-
 export default function FilePreviewModal({ visible, file, onClose }: Props) {
-  if (!file) return null;
+  const { width, height } = useWindowDimensions();
+  if (!file || !visible) return null;
+  const pdf = file.type === "application/pdf";
 
   return (
     <Modal
@@ -36,24 +38,47 @@ export default function FilePreviewModal({ visible, file, onClose }: Props) {
         <View style={styles.modalContainer}>
           <View style={styles.header}>
             <Text style={styles.title}>Preview</Text>
-            <TouchableOpacity onPress={onClose}>
+            {pdf && (
+              <TouchableOpacity
+                accessibilityLabel="Share receipt PDF"
+                hitSlop={8}
+                style={{ marginRight: 24 }}
+                onPress={() => {
+                  void Sharing.shareAsync(file.uri, {
+                    mimeType: "application/pdf",
+                    UTI: "com.adobe.pdf",
+                  }).catch(() => Alert.alert("Couldn’t open PDF"));
+                }}
+              >
+                <Ionicons name="share-outline" size={24} color="#fff" />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              accessibilityLabel="Close preview"
+              hitSlop={8}
+              onPress={onClose}
+            >
               <Ionicons name="close" size={28} color="#fff" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            contentContainerStyle={styles.imageScroll}
-            minimumZoomScale={1}
-            maximumZoomScale={3}
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-          >
-            <Image
-              source={imageSource(file.uri)}
-              style={styles.fullImage}
-              resizeMode="contain"
-            />
-          </ScrollView>
+          {pdf ? (
+            <ReceiptPdfPreview key={file.uri} uri={file.uri} />
+          ) : (
+            <ScrollView
+              contentContainerStyle={styles.imageScroll}
+              minimumZoomScale={1}
+              maximumZoomScale={3}
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
+            >
+              <Image
+                source={imageSource(file.uri)}
+                style={{ width, height: height - 100 }}
+                resizeMode="contain"
+              />
+            </ScrollView>
+          )}
         </View>
       </View>
     </Modal>
@@ -79,6 +104,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   title: {
+    flex: 1,
     fontSize: 20,
     fontWeight: "bold",
     color: "#fff",
@@ -86,9 +112,5 @@ const styles = StyleSheet.create({
   imageScroll: {
     flexGrow: 1,
     justifyContent: "center",
-  },
-  fullImage: {
-    width: width,
-    height: height - 100,
   },
 });

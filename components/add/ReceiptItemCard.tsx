@@ -15,6 +15,7 @@ import ItemNameModal from "./ReceiptItemNameModal";
 import UnitModal from "./UnitModal";
 
 interface Props {
+  onPreviewReceipt?: () => void;
   item: FormReceiptItem;
   onUpdate: (updates: Partial<FormReceiptItem>) => void;
   onRemove: () => void;
@@ -30,6 +31,7 @@ export default function ReceiptItemCard({
   currency,
   isExpanded,
   onToggleExpand,
+  onPreviewReceipt,
 }: Props) {
   const { colors, styles: themeStyles } = useTheme();
   const [unitModalVisible, setUnitModalVisible] = useState(false);
@@ -127,6 +129,16 @@ export default function ReceiptItemCard({
           </View>
         </TouchableOpacity>
         <View style={{ flexDirection: "row", gap: 18, alignItems: "center" }}>
+          {isExpanded && onPreviewReceipt && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Preview receipt"
+              hitSlop={8}
+              onPress={onPreviewReceipt}
+            >
+              <Ionicons name="eye-outline" size={24} color={colors.accent} />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={onRemove}>
             <Ionicons name="trash-outline" size={24} color={colors.error} />
           </TouchableOpacity>

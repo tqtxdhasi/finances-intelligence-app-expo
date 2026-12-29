@@ -7,6 +7,7 @@ import { Text, TouchableOpacity, View } from "react-native";
 import ReceiptItemCard from "./ReceiptItemCard";
 
 interface Props {
+  onPreviewReceipt?: () => void;
   receiptItems: FormReceiptItem[];
   onAddReceiptItem: () => void;
   onUpdateReceiptItem: (id: string, updates: Partial<FormReceiptItem>) => void;
@@ -16,6 +17,7 @@ interface Props {
 
 export default function ReceiptItemsSection({
   receiptItems,
+  onPreviewReceipt,
   onAddReceiptItem,
   onUpdateReceiptItem,
   onRemoveReceiptItem,
@@ -82,6 +84,7 @@ export default function ReceiptItemsSection({
           <ReceiptItemCard
             key={receiptItem.id}
             item={receiptItem}
+            onPreviewReceipt={onPreviewReceipt}
             onUpdate={(updates) => onUpdateReceiptItem(receiptItem.id, updates)}
             onRemove={() => onRemoveReceiptItem(receiptItem.id)}
             currency={originalCurrency}
