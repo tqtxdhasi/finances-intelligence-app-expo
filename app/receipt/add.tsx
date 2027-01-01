@@ -5,7 +5,7 @@ import { useCreateReceipt } from "@/hooks/receipt/createReceipt";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useTheme } from "@/utils/theme";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -44,6 +44,7 @@ export default function AddScreen() {
     null,
   );
   const [merchantName, setMerchantName] = useState("");
+  const [merchantId, setMerchantId] = useState<string | null>(null); // <-- new
   const [merchantAddress, setMerchantAddress] = useState("");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [time, setTime] = useState("");
@@ -116,6 +117,7 @@ export default function AddScreen() {
     locationId?: string;
   }) => {
     setMerchantName(merchant.name);
+    setMerchantId(merchant.id); // <-- set merchantId
     setMerchantAddress(merchant.address);
     setSelectedMerchantId(merchant.id);
     setSelectedLocationId(merchant.locationId || null);
@@ -198,6 +200,8 @@ export default function AddScreen() {
       setMerchantName("");
       setSelectedMerchantId(null);
       setSelectedLocationId(null);
+      setMerchantId(null); // <-- reset merchantId
+      setMerchantAddress("");
       setDate(new Date().toISOString().split("T")[0]);
       setTime("");
       setOriginalCurrency(userCurrency || "USD");
@@ -248,6 +252,7 @@ export default function AddScreen() {
           />
 
           <BasicInfoSection
+            merchantId={merchantId ?? undefined} // <-- add
             merchantName={merchantName}
             merchantAddress={merchantAddress}
             onMerchantSelect={handleSelectMerchant}

@@ -253,6 +253,17 @@ export default function TransactionDetailScreen() {
         </View>
       </View>
 
+      {isExpense && !transaction.receipt_id && (
+        <TouchableOpacity
+          style={[styles.editReceiptButton, { backgroundColor: colors.accent }]}
+          onPress={() => router.push({
+            pathname: "/transaction/add",
+            params: { existingId: transaction.id, existingAmount: String(transaction.amount), existingCurrency: transaction.currency },
+          })}
+        >
+          <Text style={[styles.editReceiptButtonText, { color: "#fff" }]}>Attach receipt</Text>
+        </TouchableOpacity>
+      )}
       {/* Receipt Section (if attached) */}
       {transaction.receipt_id && (
         <View
@@ -282,7 +293,7 @@ export default function TransactionDetailScreen() {
               {receiptItems.map((item: any, index: number) => (
                 <View key={index} style={styles.itemRow}>
                   <Text style={[styles.itemName, { color: colors.text }]}>
-                    {item.raw_name}
+                    {item.product_name || item.raw_name}
                   </Text>
                   <View style={styles.itemDetails}>
                     <Text

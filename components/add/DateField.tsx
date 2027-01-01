@@ -15,6 +15,21 @@ export default function DateField({ date, onDateChange }: Props) {
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
+  const openPicker = () => {
+    const today = new Date();
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    let initial = today;
+    if (parts) {
+      const [, year, month, day] = parts.map(Number);
+      const candidate = new Date(year, month - 1, day, 12);
+      if (candidate.getFullYear() === year && candidate.getMonth() === month - 1 && candidate.getDate() === day) {
+        initial = candidate;
+      }
+    }
+    setSelectedDate(initial);
+    setModalVisible(true);
+  };
+
   const onDatePickerChange = (event: any, selectedDate?: Date) => {
     if (selectedDate) setSelectedDate(selectedDate);
   };
@@ -37,7 +52,7 @@ export default function DateField({ date, onDateChange }: Props) {
         </Text>
         <TouchableOpacity
           style={[styles.selector, { backgroundColor: colors.surfaceLight }]}
-          onPress={() => setModalVisible(true)}
+          onPress={openPicker}
         >
           <Text style={[styles.selectorText, { color: colors.text }]}>
             {date}

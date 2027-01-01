@@ -1,14 +1,14 @@
 // components/add/BasicInfoSection.tsx
 import { useTheme } from "@/utils/theme";
-import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import MerchantField from "./MerchantField";
-import DateField from "./DateField";
-import TimeField from "./TimeField";
 import CurrencyField from "./CurrencyField";
+import DateField from "./DateField";
+import MerchantField from "./MerchantField";
+import TimeField from "./TimeField";
 import TotalField from "./TotalField";
 
 interface Props {
+  merchantId?: string; // <-- new
   merchantName: string;
   merchantAddress: string;
   onMerchantSelect: (merchant: {
@@ -28,6 +28,7 @@ interface Props {
 }
 
 export default function BasicInfoSection({
+  merchantId, // <-- new
   merchantName,
   merchantAddress,
   onMerchantSelect,
@@ -54,6 +55,7 @@ export default function BasicInfoSection({
       </Text>
 
       <MerchantField
+        merchantId={merchantId} // <-- new
         merchantName={merchantName}
         merchantAddress={merchantAddress}
         onMerchantSelect={onMerchantSelect}

@@ -141,7 +141,9 @@ export default function MerchantDetailScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetch}
+            onRefresh={async () => {
+              await refetch();
+            }}
             colors={[colors.accent]}
             tintColor={colors.accent}
           />

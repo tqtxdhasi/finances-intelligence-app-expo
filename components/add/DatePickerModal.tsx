@@ -1,6 +1,6 @@
 // components/add/DatePickerModal.tsx
 import { useTheme } from "@/utils/theme";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, { type DateTimePickerChangeEvent } from "@react-native-community/datetimepicker";
 import React from "react";
 import {
   Modal,
@@ -14,7 +14,7 @@ import {
 interface Props {
   visible: boolean;
   selectedDate: Date;
-  onDateChange: (event: any, date?: Date) => void;
+  onDateChange: (event: DateTimePickerChangeEvent, date: Date) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -56,7 +56,8 @@ export default function DatePickerModal({
             value={selectedDate}
             mode="date"
             display={Platform.OS === "ios" ? "spinner" : "default"}
-            onChange={onDateChange}
+            onValueChange={onDateChange}
+            onDismiss={onCancel}
             style={styles.datePicker}
             textColor={colors.text}
             themeVariant={colors.background === "#000" ? "dark" : "light"}
