@@ -15,6 +15,14 @@ export default function TimeField({ time, onTimeChange }: Props) {
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedTime, setSelectedTime] = useState<Date>(new Date());
 
+  const openPicker = () => {
+    const initial = new Date();
+    const parts = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(time);
+    if (parts) initial.setHours(Number(parts[1]), Number(parts[2]), 0, 0);
+    setSelectedTime(initial);
+    setModalVisible(true);
+  };
+
   const onTimePickerChange = (event: any, selectedDate?: Date) => {
     if (selectedDate) setSelectedTime(selectedDate);
   };
@@ -36,7 +44,7 @@ export default function TimeField({ time, onTimeChange }: Props) {
         </Text>
         <TouchableOpacity
           style={[styles.selector, { backgroundColor: colors.surfaceLight }]}
-          onPress={() => setModalVisible(true)}
+          onPress={openPicker}
         >
           <Text style={[styles.selectorText, { color: colors.text }]}>
             {time || "Select time"}

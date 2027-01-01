@@ -15,7 +15,7 @@ import {
 
 interface ProductsListProductProps {
   product: Pick<Product, "id" | "name"> & {
-    normalizedName: string;
+    measurement: string;
     occurrenceCount: number;
     totalSpent: number;
     category: string | null;
@@ -35,10 +35,12 @@ export const ProductsListProduct: React.FC<ProductsListProductProps> = ({
           <Text style={[styles.listProductTitle, { color: colors.text }]}>
             {product.name}
           </Text>
-          <Text style={[styles.normalizedName, { color: colors.accent }]}>
-            {product.normalizedName}
-          </Text>
         </View>
+        {!!product.measurement && (
+          <Text style={[styles.normalizedName, { color: colors.accent }]}>
+            {product.measurement} recorded
+          </Text>
+        )}
         <View style={styles.listProductStats}>
           <Text
             style={[styles.listProductStat, { color: colors.textSecondary }]}

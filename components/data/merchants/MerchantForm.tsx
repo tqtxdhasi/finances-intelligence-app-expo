@@ -33,6 +33,7 @@ import {
 interface MerchantFormProps {
   initialData?: Partial<Merchant>;
   initialLocations?: Location[];
+  initialLocationQuery?: string;
   initialLogo?: string | null;
   submitLabel: string;
   onSubmit: (data: any) => Promise<void>;
@@ -42,6 +43,7 @@ interface MerchantFormProps {
 export default function MerchantForm({
   initialData = {},
   initialLocations = [],
+  initialLocationQuery,
   initialLogo = null,
   submitLabel,
   onSubmit,
@@ -162,7 +164,7 @@ export default function MerchantForm({
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <ScrollView style={[themeStyles.container, styles.container]}>
+      <ScrollView style={[themeStyles.container, styles.container]} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <TouchableOpacity
             onPress={() => router.back()}
@@ -342,6 +344,7 @@ export default function MerchantForm({
         />
 
         <LocationPicker
+          initialQuery={initialLocationQuery}
           locations={locations}
           onLocationsChange={setLocations}
           countryCode={countryCode}

@@ -1,7 +1,7 @@
 // components/add/ReceiptItemCard.tsx
 import type { FormReceiptItem } from "@/types/receipt";
 import { useTheme } from "@/utils/theme";
-import { lineGrosze, readyLine } from "@/vendor/receiptlab";
+import { changeUnit, comparisonPrice, lineGrosze, readyLine } from "@/vendor/receiptlab";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
@@ -15,7 +15,6 @@ import ItemNameModal from "./ReceiptItemNameModal";
 import UnitModal from "./UnitModal";
 
 interface Props {
-  onPreviewReceipt?: () => void;
   item: FormReceiptItem;
   onUpdate: (updates: Partial<FormReceiptItem>) => void;
   onRemove: () => void;
@@ -31,16 +30,10 @@ export default function ReceiptItemCard({
   currency,
   isExpanded,
   onToggleExpand,
-  onPreviewReceipt,
 }: Props) {
   const { colors, styles: themeStyles } = useTheme();
   const [unitModalVisible, setUnitModalVisible] = useState(false);
   const [itemNameModalVisible, setItemNameModalVisible] = useState(false);
-  const sanitizeCode = (text: string) => {
-    // Keep only uppercase letters A-Z
-    let cleaned = text.toUpperCase().replace(/[^A-Z]/g, "");
-    return cleaned;
-  };
   const sanitizePrice = (text: string) => {
     // Allow empty string
     if (text === "") return "";
@@ -67,17 +60,21 @@ export default function ReceiptItemCard({
     return cleaned;
   };
   const net = lineGrosze(item);
+  const rate = comparisonPrice(item);
   const handleToggle = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     onToggleExpand();
   };
 
   const handleSelectUnit = (unit: string) => {
-    onUpdate({ unit });
+    onUpdate(changeUnit(item, unit));
   };
 
-  const handleSelectName = (name: string) => {
-    onUpdate({ name });
+  const handleSelectName = (name: string, productId?: string) => {
+    const check = item.check?.split(" · ")
+      .filter((reason) => reason !== "Confirm product" && reason !== "Check name")
+      .join(" · ");
+    onUpdate({ name, productId, suggestedProduct: undefined, check: check || undefined });
   };
 
   return (
@@ -129,16 +126,6 @@ export default function ReceiptItemCard({
           </View>
         </TouchableOpacity>
         <View style={{ flexDirection: "row", gap: 18, alignItems: "center" }}>
-          {isExpanded && onPreviewReceipt && (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Preview receipt"
-              hitSlop={8}
-              onPress={onPreviewReceipt}
-            >
-              <Ionicons name="eye-outline" size={24} color={colors.accent} />
-            </TouchableOpacity>
-          )}
           <TouchableOpacity onPress={onRemove}>
             <Ionicons name="trash-outline" size={24} color={colors.error} />
           </TouchableOpacity>
@@ -179,7 +166,7 @@ export default function ReceiptItemCard({
             <TextInput
               accessibilityLabel="Correct product name"
               value={item.name}
-              onChangeText={(name) => onUpdate({ name })}
+              onChangeText={(name) => onUpdate({ name, productId: undefined })}
               style={{
                 backgroundColor: colors.surface,
                 color: colors.text,
@@ -189,9 +176,35 @@ export default function ReceiptItemCard({
               }}
             />
           )}
+          {item.suggestedProduct && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <TouchableOpacity style={{ flex: 1 }}
+              onPress={() => {
+                const product = item.suggestedProduct;
+                if (product) handleSelectName(product.name, product.id);
+              }}
+            >
+              <Text style={{ color: colors.accent, paddingBottom: 10 }}>
+                Use {item.suggestedProduct.name}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel={`Reject ${item.suggestedProduct.name}`}
+              onPress={() => {
+                const rejectedProduct = item.suggestedProduct;
+                if (!rejectedProduct) return;
+                const check = item.check?.split(" · ")
+                  .filter(reason => reason !== "Confirm product").join(" · ");
+                onUpdate({ rejectedProduct, suggestedProduct: undefined, check: check || undefined });
+              }}
+            >
+              <Text style={{ color: colors.textSecondary, paddingBottom: 10 }}>Reject</Text>
+            </TouchableOpacity>
+            </View>
+          )}
           {item.suggestion && item.suggestion !== item.name && (
             <TouchableOpacity
-              onPress={() => onUpdate({ name: item.suggestion })}
+              onPress={() => onUpdate({ name: item.suggestion, productId: undefined })}
             >
               <Text style={{ color: colors.accent, paddingBottom: 10 }}>
                 Use {item.suggestion}
@@ -240,11 +253,12 @@ export default function ReceiptItemCard({
               paddingVertical: 10,
               fontSize: 16,
             }}
-            placeholder="e.g., ABC123"
+            placeholder="Printed product name or code"
             placeholderTextColor={colors.textMuted}
             value={item.code || ""}
-            onChangeText={(text) => onUpdate({ code: sanitizeCode(text) })}
-            autoCapitalize="characters"
+            onChangeText={(text) => onUpdate({ code: text })}
+            autoCapitalize="none"
+            autoCorrect={false}
             returnKeyType="done"
           />
           <View
@@ -325,7 +339,7 @@ export default function ReceiptItemCard({
               marginTop: 12,
             }}
           >
-            Price *
+            {item.priceIsTotal ? "Line price before discount *" : "Price per unit *"}
           </Text>
           <TextInput
             style={{
@@ -343,6 +357,11 @@ export default function ReceiptItemCard({
             onChangeText={(text) => onUpdate({ price: sanitizePrice(text) })}
             returnKeyType="done"
           />
+          {rate && (
+            <Text style={{ color: colors.textSecondary, marginTop: 8 }}>
+              {currency} {rate}
+            </Text>
+          )}
           {item.discount !== undefined && (
             <>
               <Text
@@ -376,7 +395,7 @@ export default function ReceiptItemCard({
             <TouchableOpacity
               disabled={!readyLine(item)}
               onPress={() => {
-                onUpdate({ check: undefined });
+                onUpdate({ check: undefined, suggestedProduct: undefined });
                 onToggleExpand();
               }}
             >

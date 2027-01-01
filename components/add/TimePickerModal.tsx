@@ -1,6 +1,6 @@
 // components/add/TimePickerModal.tsx
 import { useTheme } from "@/utils/theme";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, { type DateTimePickerChangeEvent } from "@react-native-community/datetimepicker";
 import React from "react";
 import {
   Modal,
@@ -14,7 +14,7 @@ import {
 interface Props {
   visible: boolean;
   selectedTime: Date;
-  onTimeChange: (event: any, date?: Date) => void;
+  onTimeChange: (event: DateTimePickerChangeEvent, date: Date) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -57,7 +57,8 @@ export default function TimePickerModal({
             mode="time"
             is24Hour={true}
             display={Platform.OS === "ios" ? "spinner" : "default"}
-            onChange={onTimeChange}
+            onValueChange={onTimeChange}
+            onDismiss={onCancel}
             style={styles.timePicker}
             textColor={colors.text}
             themeVariant={colors.background === "#000" ? "dark" : "light"}

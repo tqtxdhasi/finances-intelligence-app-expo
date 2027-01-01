@@ -38,7 +38,9 @@ export const CategoriesTab = () => {
 
   const { mutate: deleteCategory } = useDeleteCategory();
 
-  const onRefresh = useCallback(() => refetch(), [refetch]);
+  const onRefresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
   const handleAddCategory = useCallback(() => {
     router.push("/category/form");
   }, [router]);

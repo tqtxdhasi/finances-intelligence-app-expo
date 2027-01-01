@@ -1,3 +1,4 @@
+import { CategorySearchRow, useAddCategory } from "./CategorySearchRow";
 import { useCategories } from "@/hooks/category/getAllCategories";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,7 +9,6 @@ import {
   Modal,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -65,6 +65,8 @@ export const ParentCategoryPicker: React.FC<ParentCategoryPickerProps> = ({
     return categories;
   }, [allCategories, excludeId, searchQuery]);
 
+  const handleAddCategory = useAddCategory(onClose, onSelect, searchQuery);
+
   const handleSelect = (id: string | null) => {
     onSelect(id);
     onClose();
@@ -75,6 +77,7 @@ export const ParentCategoryPicker: React.FC<ParentCategoryPickerProps> = ({
       animationType="fade"
       transparent={true}
       visible={visible}
+      onShow={() => setSearchQuery("")}
       onRequestClose={onClose}
     >
       <View style={styles.modalOverlay}>
@@ -91,21 +94,11 @@ export const ParentCategoryPicker: React.FC<ParentCategoryPickerProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Search Input */}
-          <TextInput
-            style={[
-              styles.searchInput,
-              {
-                backgroundColor: colors.surfaceLight,
-                color: colors.text,
-                borderColor: colors.border,
-              },
-            ]}
-            placeholder="Search categories..."
-            placeholderTextColor={colors.textMuted}
+          <CategorySearchRow
+            parent
             value={searchQuery}
             onChangeText={setSearchQuery}
-            autoFocus
+            handleAddCategory={handleAddCategory}
           />
 
           {isLoading && (
@@ -134,6 +127,7 @@ export const ParentCategoryPicker: React.FC<ParentCategoryPickerProps> = ({
 
           {!isLoading && !error && filteredCategories.length > 0 && (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               data={filteredCategories}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => {
@@ -215,14 +209,6 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: "bold",
-  },
-  searchInput: {
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    borderWidth: 1,
-    marginBottom: 16,
   },
   loaderContainer: {
     paddingVertical: 40,

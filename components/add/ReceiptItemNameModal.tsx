@@ -17,7 +17,7 @@ import {
 interface Props {
   visible: boolean;
   selectedName: string;
-  onSelect: (name: string) => void;
+  onSelect: (name: string, productId?: string) => void;
   onClose: () => void;
 }
 
@@ -147,7 +147,7 @@ export default function ItemNameModal({
                     borderBottomColor: colors.border,
                   }}
                   onPress={() => {
-                    onSelect(item.name);
+                    onSelect(item.name, item.id);
                     onClose();
                   }}
                 >

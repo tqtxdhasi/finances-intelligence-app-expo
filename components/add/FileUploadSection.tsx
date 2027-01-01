@@ -1,3 +1,4 @@
+import { executeQuery } from "@/hooks/executeQuery";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import {
@@ -44,6 +45,10 @@ interface Props {
   isUploading?: boolean;
 }
 
+export function openReceiptPdf(uri: string) {
+  return Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
+}
+
 export default function FileUploadSection({
   file,
   onFileSelected,
@@ -66,7 +71,23 @@ export default function FileUploadSection({
       const connection = currentConnection();
       if (!connection) throw Error();
       const { receipt, ticket, autofill } = await analyzeRemote(connection, next);
-      const fill = { ...partialReceipt(receipt), ticket, autofill };
+      const draft = partialReceipt(receipt);
+      const defaults = autofill ?? {};
+      // Recheck the live database before offering to create a merchant.
+      if (draft.vendor.trim() && !defaults.merchant && !defaults.merchantChoices?.length) {
+        const rows = await executeQuery(
+          "SELECT id, name, tax_registration_id FROM merchants WHERE trim(name) = ? COLLATE NOCASE",
+          [draft.vendor.trim()],
+        );
+        const choices = rows.map(({ id, name }: { id: string; name: string }) => ({
+          id, name, address: "",
+        }));
+        const tax = rows[0]?.tax_registration_id?.replace(/\D/g, "");
+        if (rows.length === 1 && (!tax || !receipt.nip || tax === receipt.nip))
+          defaults.merchant = choices[0];
+        else defaults.merchantChoices = choices;
+      }
+      const fill = { ...draft, ticket, autofill: defaults };
       onFileSelected(next);
       scan.apply(fill);
     } catch {
@@ -153,10 +174,7 @@ export default function FileUploadSection({
           onPress={
             pdf && Platform.OS !== "ios"
               ? () =>
-                  void Sharing.shareAsync(file.uri, {
-                    mimeType: "application/pdf",
-                    UTI: "com.adobe.pdf",
-                  }).catch(() => setError("Couldn’t open PDF."))
+                  void openReceiptPdf(file.uri).catch(() => setError("Couldn’t open PDF."))
               : onPreviewPress
           }
           disabled={isUploading}

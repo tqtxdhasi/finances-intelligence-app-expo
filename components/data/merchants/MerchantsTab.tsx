@@ -30,7 +30,9 @@ export const MerchantsTab = () => {
     refetch,
   } = useGetAllMerchantsWithStats();
 
-  const onRefresh = useCallback(() => refetch(), [refetch]);
+  const onRefresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
   const handleAddMerchant = useCallback(
     () => router.push("/merchant/create"),
     [router],
@@ -97,7 +99,7 @@ export const MerchantsTab = () => {
               buttonText="+ Add New Merchant"
               onPress={handleAddMerchant}
             />
-          ) : null
+          ) : undefined
         }
         refreshControl={
           <RefreshControl

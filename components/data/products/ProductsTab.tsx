@@ -48,13 +48,18 @@ export const ProductsTab = () => {
   const convertToProductType = (product: Product) => ({
     id: product.id,
     name: product.name,
-    normalizedName: product.name,
+    measurement: [
+      product.kilograms != null && `${product.kilograms} kg`,
+      product.litres != null && `${product.litres} L`,
+    ].filter(Boolean).join(" · "),
     occurrenceCount: product.occurrenceCount || 0,
     totalSpent: product.totalSpent || 0,
     category: product.category || null,
   });
 
-  const onRefresh = useCallback(() => refetch(), [refetch]);
+  const onRefresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
   const handleAddProduct = useCallback(
     () => router.push("/product/create"),
     [router],
@@ -107,7 +112,7 @@ export const ProductsTab = () => {
               buttonText="+ Add New Product"
               onPress={handleAddProduct}
             />
-          ) : null
+          ) : undefined
         }
         refreshControl={
           <RefreshControl
