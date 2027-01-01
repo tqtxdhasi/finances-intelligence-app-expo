@@ -1,14 +1,19 @@
 // app/category/form.tsx (corrected)
 
+import { categoryResultKey } from "@/components/data/categories/CategorySearchRow";
+import { useQueryClient } from "@tanstack/react-query";
 import { ParentCategoryPicker } from "@/components/data/categories/ParentCategoryPicker";
 import { createCategory } from "@/hooks/category/createCategory";
-import { useCategories } from "@/hooks/category/getAllCategories";
+import {
+  useCategories,
+  CATEGORIES_QUERY_KEY,
+} from "@/hooks/category/getAllCategories";
 import { useCategoryById } from "@/hooks/category/getCategoryById";
 import { updateCategoryById } from "@/hooks/category/updateCategoryById";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,7 +27,12 @@ import {
 export default function CategoryFormScreen() {
   const router = useRouter();
   const { colors, styles: themeStyles } = useTheme();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const client = useQueryClient();
+  const { id, picker, initialName } = useLocalSearchParams<{
+    id?: string;
+    picker?: string;
+    initialName?: string;
+  }>();
   const isEditing = !!id;
 
   // ✅ ALL hooks must be called unconditionally (no early returns before them)
@@ -33,20 +43,16 @@ export default function CategoryFormScreen() {
     sortOrder: "ASC",
   });
 
-  const [name, setName] = useState("");
-  const [parentId, setParentId] = useState<string | null>(null);
+  const [draftName, setName] = useState(initialName);
+  const [draftParent, setParentId] = useState<string | null>();
+  const name = draftName ?? existingCategory?.name ?? "";
+  const parentId =
+    draftParent === undefined
+      ? (existingCategory?.parent_id ?? null)
+      : draftParent;
   const [saving, setSaving] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
 
-  // Pre‑fill when editing
-  useEffect(() => {
-    if (existingCategory) {
-      setName(existingCategory.name);
-      setParentId(existingCategory.parent_id || null);
-    }
-  }, [existingCategory]);
-
-  // ✅ Now we can safely use early returns (after all hooks)
   if (isEditing && loadingCategory) {
     return (
       <View style={[themeStyles.container, styles.center]}>
@@ -74,9 +80,11 @@ export default function CategoryFormScreen() {
         await updateCategoryById(id!, payload);
         Alert.alert("Success", "Category updated");
       } else {
-        await createCategory(payload);
-        Alert.alert("Success", "Category created");
+        const created = await createCategory(payload);
+        if (picker) client.setQueryData(categoryResultKey(picker), created);
+        else Alert.alert("Success", "Category created");
       }
+      void client.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
       router.back();
     } catch (error: any) {
       Alert.alert("Error", error.message || "Failed to save category");
