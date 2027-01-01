@@ -25,7 +25,11 @@ export default function TabLayout() {
             return focused ? "help-circle" : "help-circle-outline";
           };
 
-          return <Ionicons name={getIconName()} size={size} color={color} />;
+          const tint = focused ? colors.accent : colors.textSecondary;
+          const iconColor =
+            color == null || typeof color === "number" ? tint : color;
+
+          return <Ionicons name={getIconName()} size={size} color={iconColor} />;
         },
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,

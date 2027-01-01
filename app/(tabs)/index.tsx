@@ -213,7 +213,7 @@ export default function TransactionsScreen() {
               color={colors.accent}
               style={{ marginVertical: 10 }}
             />
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           !loading ? (
@@ -224,7 +224,7 @@ export default function TransactionsScreen() {
               buttonText="+ Add New Transaction"
               onPress={() => router.push("/transaction/add")}
             />
-          ) : null
+          ) : undefined
         }
       />
     </View>

@@ -8,6 +8,7 @@ import { useFirstLaunch } from "@/hooks/useFirstLaunch";
 import { useSyncSettings } from "@/hooks/useSyncSettings";
 import { useUser } from "@/hooks/useUser";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import {
   SafeAreaProvider,
@@ -103,8 +104,10 @@ function FinanceStartup() {
 }
 
 export default function RootLayout() {
+  const { colors, theme } = useTheme();
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: colors.background }}>
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
       <FinanceStartup />
     </SafeAreaProvider>
   );
