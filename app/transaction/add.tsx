@@ -1,12 +1,17 @@
 // app/transaction/add.tsx
+import { useQueryClient } from "@tanstack/react-query";
 import CategoryField from "@/components/add/CategoryField";
 import CurrencyField from "@/components/add/CurrencyField";
 import DateField from "@/components/add/DateField";
 import FilePreviewModal from "@/components/add/FilePreviewModal";
-import FileUploadSection, {type ReceiptFill} from "@/components/add/FileUploadSection";
+import FileUploadSection, {
+  openReceiptPdf,
+  type ReceiptFill,
+} from "@/components/add/FileUploadSection";
 import MerchantField from "@/components/add/MerchantField";
 import PaymentTypeField from "@/components/add/PaymentTypeField";
 import ReceiptItemsSection from "@/components/add/ReceiptItemsSection";
+import ReceiptPreviewButton from "@/components/add/ReceiptPreviewButton";
 import ReceiptReviewSummary from "@/components/add/ReceiptReviewSummary";
 import TimeField from "@/components/add/TimeField";
 import { generateId } from "@/hooks/category/createCategory";
@@ -22,11 +27,12 @@ import type {
   ReceiptFile,
   ReceiptInput,
 } from "@/types/receipt";
-import { confirmReview, currentConnection } from "@/utils/receiptLab";
+import { confirmReview, currentConnection, requireReceiptSupport } from "@/utils/receiptLab";
 import { useTheme } from "@/utils/theme";
 import { useFileUpload } from "@/utils/useFileUpload";
 import {
   lineGrosze,
+  measuredLine,
   readyLine,
   Receipt,
   reviewProblem,
@@ -229,9 +235,14 @@ export const useCreateReceiptForTransaction = () => {
 
 export default function AddTransactionScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { colors, styles: themeStyles } = useTheme();
   const { userId, loading: userLoading } = useUser();
-  const params = useLocalSearchParams<{ attachReceipt?: string }>();
+  const params = useLocalSearchParams<{
+    attachReceipt?: string; existingId?: string; existingAmount?: string; existingCurrency?: string;
+  }>();
+  const existingId = params.existingId;
+  const [draftId] = useState(() => generateId());
   const locked = React.useRef(false);
   const [review, setReview] = useState<ReceiptFill>();
   const [locationId, setLocationId] = useState<string>();
@@ -247,7 +258,7 @@ export default function AddTransactionScreen() {
   const [categoryName, setCategoryName] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [chosenCurrency, setCurrency] = useState<string>();
-  const currency = chosenCurrency || userCurrency || "USD";
+  const currency = params.existingCurrency || chosenCurrency || userCurrency || "USD";
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [time, setTime] = useState("");
   const [paymentType, setPaymentType] = useState("");
@@ -261,7 +272,7 @@ export default function AddTransactionScreen() {
 
   // Receipt attachment state (only for expenses)
   const [attachReceipt, setAttachReceipt] = useState(
-    params.attachReceipt === "1",
+    !!existingId || params.attachReceipt === "1",
   );
   const withReceipt = type === "expense" && attachReceipt;
   const [receiptItems, setReceiptItems] = useState<FormReceiptItem[]>([
@@ -273,10 +284,26 @@ export default function AddTransactionScreen() {
       price: "",
     },
   ]);
+  const previewedLabels = React.useRef(new Set<string>());
   const [receiptFile, setReceiptFile] = useState<ReceiptFile | null>(null);
+
+  const viewport = React.useRef({ offset: 0, height: 0, uploadTop: 0, uploadHeight: 0, saveTop: Infinity });
+  const [previewBottom, setPreviewBottom] = useState<number | null>(null);
+  const updatePreviewPosition = () => {
+    const { offset, height, uploadTop, uploadHeight, saveTop } = viewport.current;
+    const bottom = offset + height;
+    const outside = uploadTop + uploadHeight <= offset || uploadTop >= bottom;
+    setPreviewBottom(height && uploadHeight && outside
+      ? Math.max(16, bottom - saveTop + 12)
+      : null);
+  };
 
   const openReceiptPreview = () => {
     Keyboard.dismiss();
+    if (receiptFile?.type === "application/pdf" && Platform.OS !== "ios") {
+      void openReceiptPdf(receiptFile.uri).catch(() => Alert.alert("Couldn’t open PDF."));
+      return;
+    }
     setPreviewVisible(true);
   };
 
@@ -323,11 +350,28 @@ export default function AddTransactionScreen() {
   const applyReceipt = (fill: ReceiptFill) => {
     setReview(fill);
     setReceiptItems(
-      fill.items.map((item, index) => ({
-        ...item,
-        discount: item.discount ?? "",
-        id: "receiptlab-" + index,
-      })),
+      fill.items.map((item, index) => {
+        const match = item.sourceLine === undefined
+          ? undefined
+          : fill.autofill?.productMatches?.[item.sourceLine];
+        return {
+          ...item,
+          code: match?.code ?? item.name,
+          name: match?.name ?? item.name,
+          productId: match?.productId,
+          suggestedProduct: match?.suggestion ? { ...match.suggestion, code: match.code } : undefined,
+          suggestion: match?.productId || match?.suggestion ? undefined : item.suggestion,
+          ...measuredLine(item, match?.packSize, match?.packUnit),
+          check: [
+            item.check,
+            match?.suggestion && "Confirm product",
+            match?.ambiguous && "Receipt code matches multiple products",
+            match?.checkSize && "Check measured quantity",
+          ].filter(Boolean).join(" · ") || undefined,
+          discount: item.discount ?? "",
+          id: "receiptlab-" + index,
+        };
+      }),
     );
     setCurrency("PLN");
     setDate(fill.date);
@@ -342,7 +386,7 @@ export default function AddTransactionScreen() {
     if (match) {
       handleMerchantSelect(match);
     } else {
-      setMerchantName(fill.vendor);
+      setMerchantName("");
       setMerchantAddress("");
       setMerchantId(null);
       setLocationId(undefined);
@@ -401,6 +445,8 @@ export default function AddTransactionScreen() {
       : Number(amount.replace(",", "."));
     if (!Number.isFinite(value) || value <= 0)
       return fail("Please enter a valid amount.");
+    if (existingId && Math.round(value * 100) !== Math.round(Number(params.existingAmount) * 100))
+      return fail("The receipt total must match the saved expense.");
     locked.current = true;
     setSaving(true);
     const leave = () => router.back();
@@ -450,6 +496,17 @@ export default function AddTransactionScreen() {
       }
     };
     try {
+      if (withReceipt) await requireReceiptSupport();
+      // A response can be lost after SQLite commits. Reconcile before resending.
+      const [prior] = await executeQuery(
+        `SELECT t.id, r.id AS receipt_id FROM transactions t
+         LEFT JOIN receipts r ON r.transaction_id=t.id WHERE t.id=? AND t.user_id=?`,
+        [existingId || draftId, userId],
+      );
+      if (prior && (!existingId || prior.receipt_id)) {
+        void queryClient.invalidateQueries({ queryKey: ["transaction", prior.id] });
+        return done(prior.receipt_id ? "This expense already has a receipt." : "Transaction already saved.");
+      }
       let attach:
         | Awaited<ReturnType<typeof prepareReceiptAttachment>>
         | undefined;
@@ -472,41 +529,29 @@ export default function AddTransactionScreen() {
           items: receiptLines(receiptItems),
         });
       }
-      const transaction = await createTransactionService({
-        userId,
-        type,
-        date: date + "T" + (time || "00:00") + ":00.000Z",
-        amount: value,
-        currency,
-        paymentType: paymentType || undefined,
-        categoryId: categoryId || undefined,
-        notes: notes || undefined,
-      });
-      const finish = async () => {
-        if (attach) {
-          try {
-            await attach(transaction.id);
-          } catch {
-            Alert.alert(
-              "Transaction saved",
-              "Receipt attachment is incomplete. Retry attaches to the saved transaction without creating another one.",
-              [
-                { text: "Close", onPress: leave },
-                {
-                  text: "Retry attachment",
-                  onPress: () => {
-                    void finish();
-                  },
-                },
-              ],
-              { cancelable: false },
-            );
-            return;
-          }
-        }
-        await sendReview(transaction.id);
-      };
-      await finish();
+      const transactionId = existingId || draftId;
+      if (existingId) {
+        if (!attach) throw Error("Choose a receipt to attach.");
+        const [expense] = await executeQuery(
+          "SELECT user_id, type, currency, amount FROM transactions WHERE id=?",
+          [existingId],
+        );
+        if (!expense || expense.user_id !== userId || expense.type !== "expense" ||
+            expense.currency !== currency || Math.round(expense.amount * 100) !== Math.round(value * 100))
+          throw Error("The saved expense changed. Reopen it and check the amount and currency.");
+        await attach(existingId);
+      } else {
+        await createTransactionService({
+          userId, type, date: date + "T" + (time || "00:00") + ":00.000Z",
+          amount: value, currency, paymentType: paymentType || undefined,
+          categoryId: categoryId || undefined, notes: notes || undefined,
+        }, attach, draftId);
+      }
+      if (attach) {
+        void queryClient.invalidateQueries({ queryKey: ["products"] });
+        void queryClient.invalidateQueries({ queryKey: ["transaction", transactionId] });
+      }
+      await sendReview(transactionId);
     } catch (error) {
       locked.current = false;
       setSaving(false);
@@ -530,7 +575,17 @@ export default function AddTransactionScreen() {
       style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
+      <View style={styles.container}>
       <ScrollView
+        onLayout={({ nativeEvent }) => {
+          viewport.current.height = nativeEvent.layout.height;
+          updatePreviewPosition();
+        }}
+        onScroll={({ nativeEvent }) => {
+          viewport.current.offset = nativeEvent.contentOffset.y;
+          updatePreviewPosition();
+        }}
+        scrollEventThrottle={16}
         pointerEvents={isSaving || scanning ? "none" : "auto"}
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
@@ -546,11 +601,16 @@ export default function AddTransactionScreen() {
             <Ionicons name="arrow-back" size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>
-            Add Transaction
+            {existingId ? "Attach receipt" : "Add Transaction"}
           </Text>
           <View style={{ width: 40 }} />
         </View>
 
+        {existingId ? (
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Saved expense · {currency} {Number(params.existingAmount).toFixed(2)}
+          </Text>
+        ) : <>
         {/* Type Selector */}
         <View style={styles.typeContainer}>
           {["expense", "income"].map((t) => (
@@ -594,24 +654,41 @@ export default function AddTransactionScreen() {
           </View>
         )}
 
+        </>}
         {/* Receipt Section (visible only when attachReceipt is true) */}
         {withReceipt && (
-          <View>
+          <>
+            <View onLayout={({ nativeEvent: { layout } }) => {
+              viewport.current.uploadTop = layout.y;
+              viewport.current.uploadHeight = layout.height;
+              updatePreviewPosition();
+            }}>
             <FileUploadSection
               file={receiptFile}
               scan={{
                 busy: scanning,
                 setBusy: setScanning,
                 apply: applyReceipt,
-                hasItems: !!review || receiptItems.length > 1 || receiptItems.some(
-                  item => !!(item.name.trim() || item.price || item.discount || item.quantity !== "1" || item.unit !== "pcs"),
-                ),
+                hasItems:
+                  !!review ||
+                  receiptItems.length > 1 ||
+                  receiptItems.some(
+                    (item) =>
+                      !!(
+                        item.name.trim() ||
+                        item.price ||
+                        item.discount ||
+                        item.quantity !== "1" ||
+                        item.unit !== "pcs"
+                      ),
+                  ),
               }}
               isUploading={isUploading}
               onFileSelected={setReceiptFile}
               onRemoveFile={() => setReceiptFile(null)}
               onPreviewPress={openReceiptPreview}
             />
+            </View>
             <FilePreviewModal
               visible={previewVisible}
               file={receiptFile}
@@ -626,11 +703,6 @@ export default function AddTransactionScreen() {
               />
             )}
             <ReceiptItemsSection
-              onPreviewReceipt={
-                receiptFile && (Platform.OS === "ios" || receiptFile.type !== "application/pdf")
-                  ? openReceiptPreview
-                  : undefined
-              }
               key={review?.ticket?.reviewId ?? "manual"}
               receiptItems={receiptItems}
               onAddReceiptItem={addNewReceiptItem}
@@ -651,16 +723,20 @@ export default function AddTransactionScreen() {
                 {currency} {receiptTotal}
               </Text>
             </View>
-          </View>
+          </>
         )}
 
         {/* Transaction Info Section */}
         <View>
           <MerchantField
+            merchantId={merchantId ?? undefined}
+            locationId={locationId}
+            scan={withReceipt ? review : undefined}
             merchantName={merchantName}
             merchantAddress={merchantAddress}
             onMerchantSelect={handleMerchantSelect}
           />
+          {!existingId && <>
           <View style={styles.row}>
             <View style={styles.halfColumn}>
               <DateField date={date} onDateChange={setDate} />
@@ -746,6 +822,7 @@ export default function AddTransactionScreen() {
               textAlignVertical="top"
             />
           </View>
+          </>}
         </View>
 
         {/* Save Button */}
@@ -755,6 +832,10 @@ export default function AddTransactionScreen() {
             { backgroundColor: colors.accent },
             (isSaving || scanning) && styles.saveButtonDisabled,
           ]}
+          onLayout={({ nativeEvent: { layout } }) => {
+            viewport.current.saveTop = layout.y;
+            updatePreviewPosition();
+          }}
           onPress={validateAndSave}
           disabled={isSaving || scanning}
         >
@@ -762,13 +843,24 @@ export default function AddTransactionScreen() {
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Text style={[styles.saveButtonText, { color: "#fff" }]}>
-              Save Transaction
+              {existingId ? "Attach receipt" : "Save Transaction"}
             </Text>
           )}
         </TouchableOpacity>
 
         <View style={{ height: 40 }} />
       </ScrollView>
+      {withReceipt && receiptFile && (
+        <ReceiptPreviewButton
+          key={receiptFile.uri}
+          receiptUri={receiptFile.uri}
+          shownLabels={previewedLabels.current}
+          bottom={previewVisible || scanning || isSaving || isUploading ? null : previewBottom}
+          color={colors.accent}
+          onPress={openReceiptPreview}
+        />
+      )}
+      </View>
     </KeyboardAvoidingView>
   );
 }

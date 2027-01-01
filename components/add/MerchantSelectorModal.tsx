@@ -1,15 +1,18 @@
 // components/add/MerchantSelectorModal.tsx
+import { merchantResultKey } from "@/hooks/merchant/createMerchant";
 import { getRecentMerchants } from "@/hooks/merchant/getRecentMerchants";
 import { searchMerchants } from "@/hooks/merchant/searchMerchants";
 import { Location } from "@/types/data";
 import { MerchantWithLocations } from "@/types/merchant";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useId, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Modal,
   StyleSheet,
   Text,
@@ -20,6 +23,8 @@ import {
 } from "react-native";
 
 interface Props {
+  resultPicker?: string;
+  initialLocationQuery?: string;
   visible: boolean;
   onSelectMerchant: (merchant: {
     id: string;
@@ -27,13 +32,17 @@ interface Props {
     address: string;
     locationId?: string;
   }) => void;
+  onOpen: () => void;
   onClose: () => void;
 }
 
 export default function MerchantSelectorModal({
+  resultPicker,
+  initialLocationQuery,
   visible,
   onSelectMerchant,
-  onClose,
+  onOpen,
+  onClose: closeModal,
 }: Props) {
   const { colors } = useTheme();
   const router = useRouter();
@@ -43,66 +52,65 @@ export default function MerchantSelectorModal({
   const [selectedMerchant, setSelectedMerchant] =
     useState<MerchantWithLocations | null>(null);
 
-  useEffect(() => {
-    if (visible) {
-      loadRecentMerchants();
-    } else {
-      setSearchQuery("");
-      setSelectedMerchant(null);
-    }
-  }, [visible]);
+  const defaultPicker = useId();
+  const picker = resultPicker ?? defaultPicker;
+  const client = useQueryClient();
+  const request = useRef(0);
 
-  const loadRecentMerchants = async () => {
-    setLoading(true);
-    try {
-      const recent = await getRecentMerchants(10);
-      setMerchants(recent);
-    } catch (error) {
-      console.error("Failed to load recent merchants:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const onClose = useCallback(() => {
+    request.current++;
+    setSearchQuery("");
+    setSelectedMerchant(null);
+    setMerchants([]);
+    closeModal();
+  }, [closeModal]);
 
   const search = async (text: string) => {
+    const current = ++request.current;
     setSearchQuery(text);
-    if (text.trim().length === 0) {
-      loadRecentMerchants();
-      return;
-    }
     setLoading(true);
     try {
-      const results = await searchMerchants(text);
-      setMerchants(results);
+      const results = text.trim()
+        ? await searchMerchants(text.trim())
+        : await getRecentMerchants(10);
+      if (current === request.current) setMerchants(results);
     } catch (error) {
-      console.error("Search failed:", error);
+      if (current === request.current) setMerchants([]);
+      console.error("Failed to load merchants:", error);
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   };
 
-  const handleSelectMerchant = (merchant: MerchantWithLocations) => {
-    if (merchant.locations.length === 1) {
-      const loc = merchant.locations[0];
+  const handleSelectMerchant = useCallback(
+    (merchant: MerchantWithLocations) => {
+      if (merchant.locations.length > 1) {
+        Keyboard.dismiss();
+        setSelectedMerchant(merchant);
+        return;
+      }
+      const location = merchant.locations[0];
       onSelectMerchant({
         id: merchant.id,
         name: merchant.name,
-        address: loc.location_address,
-        locationId: loc.id,
+        address: location?.location_address ?? "",
+        locationId: location?.id,
       });
       onClose();
-    } else if (merchant.locations.length > 1) {
-      setSelectedMerchant(merchant);
-    } else {
-      onSelectMerchant({
-        id: merchant.id,
-        name: merchant.name,
-        address: "",
-        locationId: undefined,
-      });
-      onClose();
-    }
-  };
+    },
+    [onClose, onSelectMerchant],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const queryKey = merchantResultKey(picker);
+      const created = client.getQueryData<MerchantWithLocations>(queryKey);
+      if (!created) return;
+      client.removeQueries({ queryKey, exact: true });
+      handleSelectMerchant(created);
+      if (created.locations.length > 1) onOpen();
+    }, [client, picker, handleSelectMerchant, onOpen]),
+  );
 
   const handleSelectLocation = (location: Location) => {
     if (selectedMerchant) {
@@ -117,8 +125,12 @@ export default function MerchantSelectorModal({
   };
 
   const handleAddMerchant = () => {
+    Keyboard.dismiss();
     onClose();
-    router.push("/merchant/create");
+    router.push({
+      pathname: "/merchant/create",
+      params: { picker, initialName: searchQuery.trim(), ...(initialLocationQuery && { initialLocationQuery }) },
+    });
   };
 
   const renderMerchantItem = ({ item }: { item: MerchantWithLocations }) => (
@@ -177,16 +189,12 @@ export default function MerchantSelectorModal({
     </View>
   );
 
-  const showTitle =
-    merchants.length > 0 ||
-    searchQuery.trim().length > 0 ||
-    selectedMerchant !== null;
-
   return (
     <Modal
       animationType="slide"
       transparent
       visible={visible}
+      onShow={() => void search("")}
       onRequestClose={onClose}
     >
       <TouchableOpacity
@@ -202,40 +210,41 @@ export default function MerchantSelectorModal({
             ]}
           >
             <View style={styles.modalHeader}>
-              {showTitle ? (
-                <Text style={[styles.modalTitle, { color: colors.text }]}>
-                  {selectedMerchant ? "Select Location" : "Select Merchant"}
-                </Text>
-              ) : (
-                <View />
-              )}
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                {selectedMerchant ? "Select Location" : "Select Merchant"}
+              </Text>
               <TouchableOpacity onPress={onClose}>
                 <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {!selectedMerchant && (
-              <>
-                {!loading &&
-                  (merchants.length > 0 || searchQuery.trim().length > 0) && (
-                    <TextInput
-                      style={[
-                        styles.searchInput,
-                        {
-                          backgroundColor: colors.surfaceLight,
-                          color: colors.text,
-                        },
-                      ]}
-                      placeholder="Search merchants..."
-                      placeholderTextColor={colors.textMuted}
-                      value={searchQuery}
-                      onChangeText={search}
-                    />
-                  )}
-              </>
+              <View style={styles.searchRow}>
+                <TextInput
+                  style={[
+                    styles.searchInput,
+                    {
+                      backgroundColor: colors.surfaceLight,
+                      color: colors.text,
+                    },
+                  ]}
+                  placeholder="Search merchants..."
+                  placeholderTextColor={colors.textMuted}
+                  value={searchQuery}
+                  onChangeText={search}
+                />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Add merchant"
+                  style={[styles.addButton, { backgroundColor: colors.accent }]}
+                  onPress={handleAddMerchant}
+                >
+                  <Ionicons name="add" size={24} color="#fff" />
+                </TouchableOpacity>
+              </View>
             )}
 
-            {loading && (
+            {!selectedMerchant && loading && (
               <View style={styles.loadingContainer}>
                 <ActivityIndicator size="large" color={colors.accent} />
               </View>
@@ -262,17 +271,6 @@ export default function MerchantSelectorModal({
                   >
                     Add a merchant to start tracking your expenses.
                   </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.addButton,
-                      { backgroundColor: colors.accent },
-                    ]}
-                    onPress={handleAddMerchant}
-                  >
-                    <Text style={[styles.addButtonText, { color: "#fff" }]}>
-                      + Add Merchant
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               )}
             {!loading &&
@@ -281,13 +279,14 @@ export default function MerchantSelectorModal({
               searchQuery.trim() !== "" && (
                 <View style={styles.emptyContainer}>
                   <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                    No merchants found for "{searchQuery}"
+                    {`No merchants found for "${searchQuery}"`}
                   </Text>
                 </View>
               )}
 
-            {!selectedMerchant && merchants.length > 0 && (
+            {!loading && !selectedMerchant && merchants.length > 0 && (
               <FlatList
+                keyboardShouldPersistTaps="handled"
                 data={merchants}
                 keyExtractor={(item) => item.id}
                 renderItem={renderMerchantItem}
@@ -318,6 +317,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   modalHeader: {
+    marginBottom: 16,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -326,12 +326,19 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
   },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 16,
+  },
   searchInput: {
+    flex: 1,
+    minHeight: 44,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    marginBottom: 16,
   },
   loadingContainer: {
     paddingVertical: 40,
@@ -356,13 +363,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   addButton: {
+    width: 44,
+    height: 44,
     borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-  },
-  addButtonText: {
-    fontSize: 16,
-    fontWeight: "bold",
+    alignItems: "center",
+    justifyContent: "center",
   },
   list: {
     maxHeight: 400,

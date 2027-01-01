@@ -2,8 +2,8 @@
 import { executeQuery } from "@/hooks/executeQuery";
 import { useTheme } from "@/utils/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router"; // <-- added import
-import React, { useEffect, useState } from "react";
+import { CategorySearchRow, useAddCategory } from "./CategorySearchRow";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -12,7 +12,6 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
   View,
@@ -39,37 +38,28 @@ export default function CategoryModal({
   onClose,
 }: CategoryModalProps) {
   const { colors } = useTheme();
-  const router = useRouter(); // <-- hook
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  useEffect(() => {
-    if (!visible) {
-      setSearchQuery("");
-      return;
-    }
-
-    const fetchCategories = async () => {
-      setLoading(true);
-      try {
-        const query = `
+  const fetchCategories = async () => {
+    setSearchQuery("");
+    setLoading(true);
+    try {
+      const query = `
           SELECT id, name, parent_id, level
           FROM categories
           ORDER BY level ASC, name ASC
         `;
-        const result = await executeQuery(query, []);
-        setCategories(result as Category[]);
-      } catch (error) {
-        console.error("Failed to fetch categories:", error);
-        setCategories([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchCategories();
-  }, [visible]);
+      const result = await executeQuery(query, []);
+      setCategories(result as Category[]);
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+      setCategories([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredCategories =
     searchQuery.trim() === ""
@@ -101,11 +91,11 @@ export default function CategoryModal({
     );
   };
 
-  // Navigation handler
-  const handleAddCategory = () => {
-    onClose(); // close the modal first
-    router.push("/category/form");
-  };
+  const handleAddCategory = useAddCategory(
+    onClose,
+    onSelectCategory,
+    searchQuery,
+  );
 
   const showEmptyState =
     !loading && categories.length === 0 && searchQuery.trim() === "";
@@ -115,6 +105,7 @@ export default function CategoryModal({
   return (
     <Modal
       visible={visible}
+      onShow={fetchCategories}
       animationType="slide"
       transparent={true}
       onRequestClose={onClose}
@@ -138,33 +129,20 @@ export default function CategoryModal({
               {/* Header – keeps close button on the right */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalTitleContainer}>
-                  {!showEmptyState && (
-                    <Text style={[styles.modalTitle, { color: colors.text }]}>
-                      Select Category
-                    </Text>
-                  )}
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>
+                    Select Category
+                  </Text>
                 </View>
                 <TouchableOpacity onPress={onClose}>
                   <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
               </View>
 
-              {!showEmptyState && (
-                <TextInput
-                  style={[
-                    styles.modalSearch,
-                    {
-                      backgroundColor: colors.surfaceLight,
-                      color: colors.text,
-                    },
-                  ]}
-                  placeholder="Search categories..."
-                  placeholderTextColor={colors.textMuted}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  autoFocus
-                />
-              )}
+              <CategorySearchRow
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                handleAddCategory={handleAddCategory}
+              />
 
               {loading && (
                 <View style={styles.loaderContainer}>
@@ -190,24 +168,13 @@ export default function CategoryModal({
                   >
                     Add a category to organize your products and transactions.
                   </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.addButton,
-                      { backgroundColor: colors.accent },
-                    ]}
-                    onPress={handleAddCategory}
-                  >
-                    <Text style={[styles.addButtonText, { color: "#fff" }]}>
-                      + Add Category
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               )}
 
               {showNoResults && (
                 <View style={styles.emptyContainer}>
                   <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                    No matching categories for "{searchQuery}"
+                    {`No matching categories for "${searchQuery}"`}
                   </Text>
                 </View>
               )}
@@ -254,13 +221,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalTitle: { fontSize: 18, fontWeight: "bold" },
-  modalSearch: {
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 16,
-    marginBottom: 12,
-  },
   modalList: { maxHeight: 400 },
   modalItem: {
     flexDirection: "row",
@@ -294,14 +254,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     marginVertical: 20,
-  },
-  addButton: {
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-  },
-  addButtonText: {
-    fontSize: 16,
-    fontWeight: "bold",
   },
 });
