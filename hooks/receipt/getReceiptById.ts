@@ -23,9 +23,10 @@ export const getReceiptById = async (id: string): Promise<any | null> => {
 
   // Get receipt items
   const itemsQuery = `
-    SELECT * FROM receipt_items 
-    WHERE receipt_id = ? 
-    ORDER BY created_at ASC
+    SELECT i.*, p.name AS product_name FROM receipt_items i
+    LEFT JOIN products p ON p.id=i.product_id
+    WHERE i.receipt_id = ?
+    ORDER BY i.created_at ASC, i.rowid
   `;
   const items = await executeQuery(itemsQuery, [id]);
   receipt.items = items || [];

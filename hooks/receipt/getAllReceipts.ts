@@ -31,11 +31,12 @@ export const getAllReceipts = async (
     conditions.push(`
       (m.name LIKE ? OR EXISTS (
         SELECT 1 FROM receipt_items ri
-        WHERE ri.receipt_id = r.id AND ri.raw_name LIKE ?
+        LEFT JOIN products p ON p.id=ri.product_id
+        WHERE ri.receipt_id = r.id AND (ri.raw_name LIKE ? OR p.name LIKE ?)
       ))
     `);
     const searchPattern = `%${search}%`;
-    queryParams.push(searchPattern, searchPattern);
+    queryParams.push(searchPattern, searchPattern, searchPattern);
   }
 
   if (dateFrom) {

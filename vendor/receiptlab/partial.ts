@@ -1,6 +1,6 @@
 // Generated from @receiptlab/engine by tools/sync-engine.mjs
-import { dec, key, type Receipt } from "./model";
-import { discountLabel, lineGrosze, type FormLine } from "./form";
+import { dec, type Receipt } from "./model";
+import { assignedDiscounts, lineGrosze, type FormLine } from "./form";
 
 export type ReviewLine = FormLine & {
   sourceLine?: number;
@@ -30,27 +30,12 @@ export function partialReceipt(r: Receipt): ReviewDraft {
     throw Error("Use one PLN receipt at a time.");
   const items: ReviewLine[] = [],
     adjustments: string[] = [];
-  const names = new Map<string, number>();
-  for (const t of r.items)
-    if (t.category !== "discount")
-      names.set(key(t.name), (names.get(key(t.name)) ?? 0) + 1);
+  const discounts = assignedDiscounts(r);
   for (const [sourceLine, t] of r.items.entries()) {
     if (t.category === "discount" || dec(t.amount || 0).lt(0)) {
       const prev = items[items.length - 1],
-        label = discountLabel(t.name);
-      const discount = dec(t.amount || 0)
-        .abs()
-        .toFixed(2);
-      if (
-        t.category === "discount" &&
-        prev &&
-        prev.sourceLine === sourceLine - 1 &&
-        label.length >= 4 &&
-        label === key(prev.name) &&
-        names.get(label) === 1 &&
-        dec(t.amount || 0).lt(0) &&
-        lineGrosze({ ...prev, discount }) !== null
-      ) {
+        discount = discounts.get(sourceLine);
+      if (prev && prev.sourceLine === sourceLine - 1 && discount) {
         prev.discount = discount;
       } else adjustments.push(t.raw || t.name + " " + t.amount);
       continue;

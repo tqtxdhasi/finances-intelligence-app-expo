@@ -31,5 +31,11 @@ export function createEngine(options: EngineOptions = {}) {
     },
   };
 }
-export { receiptForm, lineGrosze } from "./form";
+export {
+  receiptForm,
+  lineGrosze,
+  measuredLine,
+  changeUnit,
+  comparisonPrice,
+} from "./form";
 export * from "./partial";

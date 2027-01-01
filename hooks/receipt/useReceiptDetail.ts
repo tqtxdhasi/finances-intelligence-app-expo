@@ -2,6 +2,7 @@
 import { Receipt, ReceiptItem, UpdateReceiptDTO } from "@/types/receipt";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
+import { receiptLines } from "./attachReceipt";
 import { deleteReceiptById } from "./deleteReceiptById";
 import { getReceiptById } from "./getReceiptById";
 import { updateReceiptById } from "./updateReceiptById";
@@ -19,10 +20,34 @@ interface ReceiptWithDetails extends Receipt {
 // UI‑friendly item for editing
 interface EditableItem {
   id: string;
-  name: string; // maps to raw_name
+  name: string;
+  code?: string;
+  priceIsTotal?: boolean;
+  productId?: string;
+  discount?: string;
   quantity: string;
   unit: string; // maps to unit_of_measure
   price: string; // maps to unit_price
+}
+
+function editableLine(item: ReceiptItem): EditableItem {
+  const unit = item.unit_of_measure || "pcs";
+  const measured = ["kg", "g", "ml", "l"].includes(unit);
+  const converted = !measured && !!item.normalized_quantity && !!item.normalized_unit;
+  const priceIsTotal = measured || converted;
+  return {
+    id: item.id,
+    name: item.product_name || item.raw_name || "",
+    code: item.raw_name || "",
+    productId: item.product_id ?? undefined,
+    quantity: String(converted ? item.normalized_quantity : item.quantity),
+    unit: converted ? item.normalized_unit! : unit,
+    priceIsTotal,
+    price: priceIsTotal
+      ? (item.total_price + (item.discount_amount ?? 0)).toFixed(2)
+      : String(item.unit_price),
+    discount: String(item.discount_amount ?? 0),
+  };
 }
 
 interface EditableReceipt {
@@ -56,13 +81,7 @@ export const useReceiptDetail = (id: string) => {
           date: dateStr,
           time: timeStr,
           currency: receiptData.currency,
-          items: (receiptData.items || []).map((item: ReceiptItem) => ({
-            id: item.id,
-            name: item.raw_name || "",
-            quantity: item.quantity.toString(),
-            unit: item.unit_of_measure || "",
-            price: item.unit_price.toString(),
-          })),
+          items: (receiptData.items || []).map(editableLine),
         });
       } else {
         Alert.alert("Error", "Receipt not found");
@@ -88,26 +107,17 @@ export const useReceiptDetail = (id: string) => {
 
     setSaving(true);
     try {
-      const total = editData.items.reduce(
-        (sum, item) =>
-          sum +
-          (parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0),
-        0,
-      );
+      const lines = receiptLines(editData.items);
+      const total = lines.reduce((sum, line) => sum + Math.round(line.totalPrice * 100), 0) / 100;
 
       const updateDto: UpdateReceiptDTO = {
         date: `${editData.date}T${editData.time || "00:00:00"}.000Z`,
         currency: editData.currency,
         totalAmount: total,
-        items: editData.items.map((item) => ({
-          id: item.id.startsWith("temp-") ? undefined : item.id,
-          rawName: item.name,
-          quantity: parseFloat(item.quantity) || 0,
-          unitPrice: parseFloat(item.price) || 0,
-          totalPrice:
-            (parseFloat(item.quantity) || 0) * (parseFloat(item.price) || 0),
-          unitOfMeasure: item.unit || undefined,
-        })),
+        items: lines.map((line, index) => {
+          const id = editData.items[index].id;
+          return { ...line, id: id.startsWith("temp-") ? undefined : id };
+        }),
       };
 
       await updateReceiptById(id, updateDto);
@@ -159,13 +169,7 @@ export const useReceiptDetail = (id: string) => {
         date: dateParts[0],
         time: dateParts[1]?.slice(0, 8) || "",
         currency: receipt.currency,
-        items: (receipt.items || []).map((item: ReceiptItem) => ({
-          id: item.id,
-          name: item.raw_name || "",
-          quantity: item.quantity.toString(),
-          unit: item.unit_of_measure || "",
-          price: item.unit_price.toString(),
-        })),
+        items: (receipt.items || []).map(editableLine),
       });
     }
     setIsEditing(false);

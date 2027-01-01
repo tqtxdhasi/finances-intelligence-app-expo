@@ -11,8 +11,12 @@ export type ReviewTicket = {
   reviewId: string;
   connection: Connection;
 };
+export type MerchantMatch = { id: string; name: string; address: string; locationId?: string };
 export type ScanDefaults = {
-  merchant?: { id: string; name: string; address: string; locationId?: string };
+  productMatches?: { suggestion?: { id: string; name: string }; code: string; productId?: string; name?: string; ambiguous?: boolean; packSize?: string; packUnit?: string; checkSize?: boolean }[];
+  merchant?: MerchantMatch;
+  merchantChoices?: (MerchantMatch & { hint?: string })[];
+  receiptAddress?: string;
   payment?: string;
 };
 type Analysis = {
@@ -177,6 +181,14 @@ async function request<T>(
     clearTimeout(timeout);
   }
 }
+export async function requireReceiptSupport() {
+  const connection = currentConnection();
+  if (!connection) throw Error("Connect to ReceiptLab in Settings.");
+  const health = await request<{ receiptLines?: boolean }>(connection, "health");
+  if (!health.receiptLines)
+    throw Error("Restart the ReceiptLab API on your PC, then save again. This server cannot save receipt items.");
+}
+
 export async function analyzeRemote(
   server: Connection,
   input: ReceiptFile | string,
@@ -219,12 +231,13 @@ export async function confirmReview(
     total,
     currency: "PLN",
     items: items.map(
-      ({ sourceLine, name, quantity, unit, price, discount }) => ({
+      ({ sourceLine, name, quantity, unit, price, discount, priceIsTotal }) => ({
         sourceLine,
         name,
         quantity,
         unit,
         price,
+        priceIsTotal,
         discount,
       }),
     ),

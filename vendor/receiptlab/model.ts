@@ -6,6 +6,7 @@ export type Item = Record<(typeof itemFields)[number], string> & {
   suggestion?: { name: string; category: string };
   review?: string;
   confirmedName?: boolean;
+  printedName?: string;
 };
 export type Receipt = Record<(typeof fields)[number], string> & {
   flags: string[];

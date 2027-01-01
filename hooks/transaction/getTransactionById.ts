@@ -6,6 +6,7 @@ import { executeQuery } from "../executeQuery";
 export interface ReceiptItemDetail {
   id: string;
   raw_name: string;
+  product_name?: string;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -62,6 +63,7 @@ export async function getTransactionById(
       SELECT 
         id,
         raw_name,
+        (SELECT name FROM products WHERE products.id = receipt_items.product_id) AS product_name,
         quantity,
         unit_price,
         total_price,
@@ -77,6 +79,7 @@ export async function getTransactionById(
     receiptItems = items.map((item: any) => ({
       id: item.id,
       raw_name: item.raw_name,
+      product_name: item.product_name,
       quantity: item.quantity,
       unit_price: item.unit_price,
       total_price: item.total_price,

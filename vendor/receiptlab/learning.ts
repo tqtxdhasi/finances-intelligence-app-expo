@@ -120,6 +120,7 @@ export class Memory {
       if (how === "ambiguous") r.flags.push("conflicting product history");
       if (how !== "exact") continue;
       const printed = label(t.name);
+      t.printedName ??= t.name;
       t.name = p.name;
       t.category = p.category;
       if (

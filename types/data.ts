@@ -43,6 +43,8 @@ export interface Product {
   // Aggregated fields (computed)
   normalizedName?: string;
   occurrenceCount?: number;
+  kilograms?: number | null;
+  litres?: number | null;
   totalSpent?: number;
   category?: string; // optional category name
 }

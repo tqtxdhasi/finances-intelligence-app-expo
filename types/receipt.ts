@@ -3,6 +3,9 @@ import type { ReviewLine } from "@/vendor/receiptlab";
 export interface FormReceiptItem extends ReviewLine {
   id: string;
   code?: string;
+  suggestedProduct?: { id: string; name: string; code: string };
+  rejectedProduct?: { id: string; code: string };
+  productId?: string;
 }
 
 export interface Receipt {
@@ -37,6 +40,9 @@ export interface CreateReceiptDTO {
   // ---- Line items ----
   items: {
     rawName: string;
+    productId?: string;
+    productName?: string;
+    rejectedProduct?: { id: string; code: string };
     quantity: number;
     unitPrice: number;
     totalPrice: number;
@@ -67,6 +73,9 @@ export interface UpdateReceiptDTO {
   items?: {
     id?: string; // if present, update existing; if absent, insert new
     rawName: string;
+    productId?: string;
+    productName?: string;
+    rejectedProduct?: { id: string; code: string };
     quantity: number;
     unitPrice: number;
     totalPrice: number;
@@ -114,6 +123,7 @@ export interface ReceiptItem {
   product_id?: string | null;
   category_id?: string | null;
   raw_name?: string | null;
+  product_name?: string | null;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -140,6 +150,9 @@ export interface ReceiptInput {
   imagePath?: string;
   items: {
     rawName: string;
+    productId?: string;
+    productName?: string;
+    rejectedProduct?: { id: string; code: string };
     quantity: number;
     unitPrice: number;
     totalPrice: number;

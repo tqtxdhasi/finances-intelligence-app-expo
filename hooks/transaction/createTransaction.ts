@@ -79,8 +79,9 @@ const validateForeignKeys = async (data: CreateTransactionDTO) => {
 // Main service function
 export const createTransactionService = async (
   data: CreateTransactionDTO,
+  attach?: (id: string, parent: { sql: string; params: unknown[] }) => Promise<void>,
+  transactionId = generateId(),
 ): Promise<Transaction> => {
-  const transactionId = generateId();
   const now = new Date().toISOString();
 
   // Validate/Create missing foreign keys
@@ -103,7 +104,7 @@ export const createTransactionService = async (
   `;
 
   try {
-    await executeQuery(insertQuery, [
+    const params = [
       transactionId,
       data.userId,
       data.type,
@@ -115,8 +116,9 @@ export const createTransactionService = async (
       data.notes || null,
       now,
       now,
-    ]);
-    console.log("✅ Transaction inserted successfully");
+    ];
+    if (attach) await attach(transactionId, { sql: insertQuery, params });
+    else await executeQuery(insertQuery, params);
   } catch (error) {
     console.error("❌ Failed to insert transaction:", error);
     throw new Error(`Failed to insert transaction: ${error}`);

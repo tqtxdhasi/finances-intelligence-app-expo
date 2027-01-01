@@ -1,6 +1,6 @@
 import type { FormReceiptItem, ReceiptInput } from "@/types/receipt";
 import { lineGrosze } from "@/vendor/receiptlab";
-import { executeQuery } from "../executeQuery";
+import { executeBatch, executeQuery } from "../executeQuery";
 import {
   generateId,
   getOrCreateDefaultCategory,
@@ -12,9 +12,13 @@ export function receiptLines(items: FormReceiptItem[]): ReceiptInput["items"] {
     if (cents === null || !item.name.trim() || !item.unit.trim())
       throw Error("Check each receipt item.");
     return {
-      rawName: item.name.trim(),
+      productName: item.name.trim(),
+      productId: item.productId,
+      rejectedProduct: item.rejectedProduct,
+      rawName: item.code?.trim() || "",
       quantity: Number(item.quantity.replace(",", ".")),
-      unitPrice: Number(item.price.replace(",", ".")),
+      unitPrice: Number(item.price.replace(",", ".")) /
+        (item.priceIsTotal ? Number(item.quantity.replace(",", ".")) : 1),
       totalPrice: cents / 100,
       discountAmount: Number(item.discount?.replace(",", ".") || "0"),
       unitOfMeasure: item.unit,
@@ -22,7 +26,7 @@ export function receiptLines(items: FormReceiptItem[]): ReceiptInput["items"] {
   });
 }
 
-// Prepare once, before writing the parent. Retry only the child writes with the same IDs.
+// The parent insert, receipt, products and items share one SQLite transaction.
 export async function prepareReceiptAttachment(data: ReceiptInput) {
   if (!data.merchantId || !data.items.length)
     throw Error("Select a merchant and add receipt items.");
@@ -41,18 +45,23 @@ export async function prepareReceiptAttachment(data: ReceiptInput) {
   const categoryId = await getOrCreateDefaultCategory();
   const receiptId = generateId();
   const now = new Date().toISOString();
-  const lines = JSON.stringify(
-    data.items.map((item) => ({ ...item, id: generateId() })),
-  );
-  return async (transactionId: string) => {
+  const lines = data.items.map((item) => ({
+    ...item, id: generateId(), productName: item.productName || item.rawName,
+  }));
+  return async (
+    transactionId: string,
+    parent?: { sql: string; params: unknown[] },
+  ) => {
     if (!transactionId) throw Error("Transaction ID is required.");
-    await executeQuery(
-      `INSERT INTO receipts (
+    await executeBatch([
+      ...(parent ? [parent] : []),
+      { sql: `INSERT INTO receipts (
       id,transaction_id,merchant_id,location_id,subtotal_amount,tax_amount,items_count,image_path,created_at,updated_at
-    ) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
-      [
+    ) SELECT ?,id,?,?,?,?,?,?,?,? FROM transactions
+      WHERE id=? AND type='expense' AND ROUND(amount*100)=ROUND(?*100)
+      ON CONFLICT(id) DO NOTHING`,
+      params: [
         receiptId,
-        transactionId,
         data.merchantId,
         data.locationId ?? null,
         data.subtotalAmount ?? null,
@@ -61,24 +70,10 @@ export async function prepareReceiptAttachment(data: ReceiptInput) {
         data.imagePath ?? null,
         now,
         now,
-      ],
-    );
-    // One bound JSON array keeps long grocery receipts within the query parameter limit.
-    await executeQuery(
-      `INSERT INTO receipt_items (
-      id,receipt_id,category_id,raw_name,quantity,unit_price,total_price,unit_of_measure,discount_amount
-    ) SELECT json_extract(value,'$.id'), ?, ?, json_extract(value,'$.rawName'),
-      json_extract(value,'$.quantity'),json_extract(value,'$.unitPrice'),json_extract(value,'$.totalPrice'),
-      json_extract(value,'$.unitOfMeasure'),json_extract(value,'$.discountAmount')
-      FROM json_each(?) WHERE true ON CONFLICT(id) DO NOTHING`,
-      [receiptId, categoryId, lines],
-    );
-    const [saved] = await executeQuery(
-      `SELECT count(*) AS n FROM receipt_items i JOIN receipts r ON r.id=i.receipt_id
-      WHERE r.id=? AND r.transaction_id=?`,
-      [receiptId, transactionId],
-    );
-    if (Number(saved?.n) !== data.items.length)
-      throw Error("Could not verify the attached receipt.");
+        transactionId,
+        data.subtotalAmount,
+      ] },
+      { operation: "receiptLines", receiptId, transactionId, categoryId, items: lines },
+    ]);
   };
 }

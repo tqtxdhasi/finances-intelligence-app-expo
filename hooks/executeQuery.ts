@@ -1,7 +1,17 @@
 import { currentConnection } from "@/utils/receiptLab";
 
 export async function executeBatch(
-  batch: { sql: string; params?: unknown[] }[],
+  batch: (
+    | { sql: string; params?: unknown[] }
+    | {
+        operation: "receiptLines";
+        receiptId: string;
+        transactionId: string;
+        categoryId?: string;
+        replace?: boolean;
+        items: { id: string; productName: string; rawName: string }[];
+      }
+  )[],
 ) {
   return request({ batch });
 }

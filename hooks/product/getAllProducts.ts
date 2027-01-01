@@ -27,6 +27,7 @@ export const getAllProducts = async (
     SELECT 
       p.*,
       c.name as category,
+      totals.kilograms, totals.litres,
       COALESCE((
         SELECT SUM(ri.quantity) 
         FROM receipt_items ri 
@@ -39,6 +40,12 @@ export const getAllProducts = async (
       ), 0) as totalSpent
     FROM products p
     LEFT JOIN categories c ON p.category_id = c.id
+    LEFT JOIN (
+      SELECT product_id,
+        ROUND(SUM(CASE WHEN normalized_unit='kg' THEN normalized_quantity END), 6) AS kilograms,
+        ROUND(SUM(CASE WHEN normalized_unit='l' THEN normalized_quantity END), 6) AS litres
+      FROM receipt_items GROUP BY product_id
+    ) totals ON totals.product_id=p.id
     ORDER BY p.name
   `;
 
