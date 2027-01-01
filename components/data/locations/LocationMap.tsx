@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   Platform,
   Text,
   TouchableOpacity,
@@ -26,42 +28,77 @@ export default function LocationMap({ lat, lon, country, onPin }: Props) {
   );
   const [locating, setLocating] = useState(lat === null || lon === null);
   const [notice, setNotice] = useState("");
+  const [permissionBlocked, setPermissionBlocked] = useState(false);
+  const returningFromSettings = useRef(false);
   const request = useRef(0);
-  const locate = useCallback(async () => {
+  const locate = useCallback(async (allowPrompt = true) => {
     const id = ++request.current;
+
     setLocating(true);
     setNotice("");
-    const timeout = setTimeout(() => {
-      if (request.current !== id) return;
-      request.current++;
-      setLocating(false);
-      setNotice("Location unavailable. Tap the map to choose a point.");
-    }, 15000);
+    setPermissionBlocked(false);
+
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      let permission = await Location.getForegroundPermissionsAsync();
+
       if (request.current !== id) return;
+
+      if (!permission.granted && permission.canAskAgain && allowPrompt) {
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
+
+      if (request.current !== id) return;
+
       if (!permission.granted) {
-        setNotice("Location access is off. Tap the map to choose a point.");
+        setPermissionBlocked(!permission.canAskAgain);
+
+        setNotice(
+          !permission.canAskAgain
+            ? Platform.OS === "web"
+              ? "Allow location access in your browser's site settings."
+              : "Enable location access in your device settings."
+            : "Location access denied. You can try again or choose manually.",
+        );
+
         return;
       }
+
+      timeout = setTimeout(() => {
+        if (request.current !== id) return;
+
+        request.current++;
+        setLocating(false);
+        setNotice("Location unavailable. Tap the map to choose a point.");
+      }, 15000);
+
       const cached = await Location.getLastKnownPositionAsync({
         maxAge: 300000,
         requiredAccuracy: 500,
       });
+
       if (request.current !== id) return;
+
       const position =
         cached ??
         (await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         }));
-      if (request.current === id)
+
+      if (request.current === id) {
         setCenter([position.coords.latitude, position.coords.longitude]);
+      }
     } catch {
-      if (request.current === id)
+      if (request.current === id) {
         setNotice("Location unavailable. Tap the map to choose a point.");
+      }
     } finally {
-      clearTimeout(timeout);
-      if (request.current === id) setLocating(false);
+      if (timeout) clearTimeout(timeout);
+
+      if (request.current === id) {
+        setLocating(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -70,7 +107,35 @@ export default function LocationMap({ lat, lon, country, onPin }: Props) {
       request.current++;
     };
   }, [lat, lon, locate]);
+  const openLocationSettings = useCallback(async () => {
+    if (Platform.OS === "web") {
+      setNotice(
+        "Open the site permissions next to your browser's address bar, allow Location, then tap My location again.",
+      );
+      return;
+    }
 
+    try {
+      returningFromSettings.current = true;
+      await Linking.openSettings();
+    } catch {
+      returningFromSettings.current = false;
+      setNotice("Open your device settings and enable location access.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active" && returningFromSettings.current) {
+        returningFromSettings.current = false;
+        void locate(false);
+      }
+    });
+
+    return () => subscription.remove();
+  }, [locate]);
   const frame = useRef<HTMLIFrameElement>(null);
   const html = useMemo(() => {
     const accent = /^#[0-9a-f]{6}$/i.test(colors.accent)
@@ -162,15 +227,43 @@ if(window.L){
         </TouchableOpacity>
       </View>
       {notice ? (
-        <Text
+        <View
           style={{
-            color: colors.textSecondary,
             paddingHorizontal: 12,
-            paddingBottom: 8,
+            paddingBottom: 12,
+            gap: 8,
           }}
         >
-          {notice}
-        </Text>
+          <Text style={{ color: colors.textSecondary }}>{notice}</Text>
+
+          {permissionBlocked && Platform.OS !== "web" && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={openLocationSettings}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                alignSelf: "flex-start",
+                gap: 6,
+                paddingVertical: 8,
+              }}
+            >
+              <Ionicons
+                name="settings-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text
+                style={{
+                  color: colors.accent,
+                  fontWeight: "600",
+                }}
+              >
+                Open settings
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
       ) : null}
       <View style={{ height: 320 }}>
         {locating ? (
