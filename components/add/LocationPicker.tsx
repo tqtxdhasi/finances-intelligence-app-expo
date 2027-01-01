@@ -40,19 +40,21 @@ function parseNominatimResult(item: any): Location {
 }
 
 interface LocationPickerProps {
+  initialQuery?: string;
   locations: Location[];
   onLocationsChange: (newLocations: Location[]) => void;
   countryCode: string; // used to bias search results
 }
 
 export default function LocationPicker({
+  initialQuery = "",
   locations,
   onLocationsChange,
   countryCode,
 }: LocationPickerProps) {
   const { colors, styles: themeStyles } = useTheme();
 
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialQuery.trim());
   const [results, setResults] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
