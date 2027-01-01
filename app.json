@@ -26,6 +26,10 @@
     "plugins": [
       "expo-router",
       [
+        "expo-location",
+        { "locationWhenInUsePermission": "Use your location to center the branch map while choosing a store." }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
